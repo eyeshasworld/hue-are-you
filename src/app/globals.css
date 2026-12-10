@@ -1,17 +1,28 @@
 @import "tailwindcss";
 
 /*
-  Design tokens. Placeholder neutrals only: the interface stays quiet so the
-  colors people choose are the loudest thing on the page. Every value here is
-  meant to be replaced once final references are agreed.
+  Sketchbook tokens. The interface is paper and pencil so that the colors
+  people choose are the only paint on the page.
 */
 :root {
-  --paper: #f6f1e7;      /* warm off-white page */
-  --paper-deep: #ece4d4; /* raised / alternate surface */
-  --ink: #2b2723;        /* primary text */
-  --ink-soft: #6b625a;   /* secondary text */
-  --line: #d8cfbf;       /* thin borders */
+  --paper: #f4efe4;        /* cartridge paper */
+  --paper-deep: #e9e1d1;   /* shadowed paper, gutters */
+  --ink: #2f2b27;          /* soft graphite-black for text */
+  --ink-soft: #6e655b;     /* pencil grey for notes (5.3:1 on paper) */
+  --line: #d4cab8;         /* faint pencil rule */
+  --desk: #f1ebdf;         /* the drawing paper the sketchbook is drawn on */
+  --page: #fbf8f1;         /* a sketchbook page, a shade lighter */
+  --kraft: #b48d64;        /* sketchbook cover board */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --fibres: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.6' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.17 0 0 0 0 0.08 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --flip-ms: 1100ms;
+  --ease-turn: cubic-bezier(0.45, 0.05, 0.25, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
+
+/* Phones with little height (e.g. iPhone SE): squeeze so each page still fits. */
+@custom-variant short (@media (max-height: 720px) and (max-width: 1023px));
 
 @theme inline {
   --color-paper: var(--paper);
@@ -19,12 +30,486 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
-  --font-display: var(--font-display-face), ui-serif, Georgia, serif;
-  --font-sans: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  /* All text is in the founder's face; anything it can't draw (digits, hyphens, accents) falls back to Shantell Sans per character. */
+  --font-display: var(--font-display-face), var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body-ayesha), var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--paper);
+  background-color: var(--desk);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-variation-settings: "INFM" 45, "BNCE" 25;
+  caret-color: var(--ink);
+}
+
+/* The pointer is a tiny drawn paintbrush (tip = hotspot). Text fields keep the
+   I-beam so people can see where they're writing. */
+:root {
+  --brush-cursor: url("/icons/paintbrush-cursor.svg") 4 38;
+}
+html,
+body,
+a,
+button,
+label,
+[role="button"],
+input[type="range"],
+.mix-range {
+  cursor: var(--brush-cursor), auto;
+}
+a,
+button,
+[role="button"],
+input[type="range"],
+.mix-range {
+  cursor: var(--brush-cursor), pointer;
+}
+input:not([type="range"]),
+textarea {
+  cursor: text;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* HEX values: AyeshaBold's small capitals and missing digits would mix two
+   faces inside one code, so codes use the fallback face whole. */
+.font-hex {
+  font-family: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Handwritten display text: the font's glyphs sit small in their box, so tighten. */
+.font-display {
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Mixing sliders (the color picker) ---------- */
+.mix-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+}
+.mix-range:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+.mix-range::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px rgb(47 43 39 / 0.12);
+}
+.mix-range::-moz-range-track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px rgb(47 43 39 / 0.12);
+}
+.mix-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--thumb, var(--paper));
+  border: 3px solid var(--paper);
+  box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgb(47 43 39 / 0.25);
+  transition: transform 140ms var(--ease-out);
+}
+.mix-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--thumb, var(--paper));
+  border: 3px solid var(--paper);
+  box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgb(47 43 39 / 0.25);
+}
+.mix-range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+/* ---------- Surfaces: desk, paper, cover board ---------- */
+.desk {
+  background-color: var(--desk);
+  background-image: var(--grain);
+  background-size: 240px;
+}
+.paper {
+  background-color: var(--paper);
+  background-image: var(--grain);
+  background-size: 240px;
+}
+.kraft {
+  background-color: var(--kraft);
+  background-image: var(--fibres), var(--grain);
+  background-size: 320px, 240px;
+}
+
+/* ---------- The sketchbook ---------- */
+.book-stage {
+  perspective: 1700px;
+  perspective-origin: 50% 65%;
+}
+.book {
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 1100ms var(--ease-in-out), translate 1100ms var(--ease-in-out);
+}
+/* Closed: a smaller book sitting on the desk. Open: the camera moves down onto the first page. */
+.book[data-open="false"] {
+  transform: scale(0.74);
+  translate: 0 4vh;
+}
+.book[data-open="true"] {
+  transform: scale(1);
+  translate: 0 0;
+  transition-delay: 350ms;
+}
+
+/* On the last page (big screens) the book shrinks and slides so the title fits
+   on its left and the paint palette on its right; the numbers are measured in
+   usePaletteLayout and arrive as variables on the stage. */
+[data-layout="side"] .book[data-open="true"][data-shift="true"] {
+  transform: scale(var(--book-s, 1)) translateX(calc(var(--book-x, 0px) / var(--book-s, 1)));
+  transition-delay: 500ms;
+}
+[data-layout="side"] .palette-actions[data-shown="true"] {
+  transform: translateX(var(--book-x, 0px));
+}
+
+
+.palette-side {
+  position: absolute;
+  left: var(--info-left);
+  top: var(--info-top);
+  width: var(--info-w);
+  /* Waits off the left edge; pushed in slowly, mirroring the palette. */
+  transform: translate(calc(-1 * (var(--info-left) + var(--info-w) + 40px)), -50%);
+  transition: transform 500ms var(--ease-in-out);
+}
+.palette-side[data-shown="true"] {
+  transform: translate(0, -50%);
+  transition: none;
+  animation: side-push 2200ms cubic-bezier(0.22, 0.61, 0.36, 1) 1000ms both;
+}
+@keyframes side-push {
+  0%   { transform: translate(calc(-1 * (var(--info-left) + var(--info-w) + 40px)), -50%); }
+  70%  { transform: translate(10px, -50%); }
+  85%  { transform: translate(-3px, -50%); }
+  100% { transform: translate(0, -50%); }
+}
+
+/* A picked paint's details sit in the open space above the palette. */
+.paint-detail {
+  position: absolute;
+  left: calc(var(--pal-left) + 6px);
+  top: calc(var(--pal-top) - 20px);
+  width: calc(var(--pal-w) + 10px);
+  transform: translateY(-100%);
+}
+.paint-detail-in { animation: detail-in 350ms var(--ease-out); }
+@keyframes detail-in { from { opacity: 0; translate: 0 6px; } }
+
+/* The paint palette lies on the desk to the right of the book. It's pushed in
+   slowly from the right edge, sliding across the desk and turning a little as
+   it goes, then settling. */
+.paint-palette {
+  position: absolute;
+  z-index: 95;
+  left: var(--pal-left);
+  top: var(--pal-top);
+  width: var(--pal-w);
+  transform: translateX(calc(100vw - var(--pal-left))) rotate(6deg);
+  transition: transform 500ms var(--ease-in-out);
+}
+.paint-palette[data-shown="true"] {
+  transform: translateX(0) rotate(-7deg);
+  transition: none;
+  animation: palette-push 2200ms cubic-bezier(0.22, 0.61, 0.36, 1) 1000ms both;
+}
+@keyframes palette-push {
+  0%   { transform: translateX(calc(100vw - var(--pal-left))) rotate(6deg); }
+  70%  { transform: translateX(-10px) rotate(-8deg); }
+  85%  { transform: translateX(3px) rotate(-6.6deg); }
+  100% { transform: translateX(0) rotate(-7deg); }
+}
+
+/* Every leaf (cover and pages) hinges on the spiral at the top edge. */
+.leaf {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  transform-origin: 50% 0%;
+  transform-style: preserve-3d;
+  transition: transform var(--flip-ms) var(--ease-in-out), visibility 0s linear 0s;
+}
+.leaf > .leaf-front,
+.leaf > .leaf-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.leaf > .leaf-back {
+  transform: rotateX(180deg);
+}
+/* Flipped up and over the spiral. Hidden once it has gone over. */
+.leaf[data-flipped="true"] {
+  transform: rotateX(178deg);
+  visibility: hidden;
+  transition: transform var(--flip-ms) var(--ease-in-out), visibility 0s linear var(--flip-ms);
+}
+/* A page turn picked up by its corner. One continuous, eased motion (sampled
+   into keyframes so the speed never jumps): the sheet pivots on the spiral
+   wire, leaning a little toward the corner that was picked up, while the
+   corner itself curls up as it goes. */
+/* The wire sits just in front of the pages, so a turning page goes through the coils, not over them. */
+.spiral-wire { transform: translateZ(3px); }
+.leaf[data-turn="right"][data-flipped="true"] { animation: turn-over-right var(--flip-ms) linear both; }
+.leaf[data-turn="left"][data-flipped="false"] { animation: turn-back-left var(--flip-ms) linear both; }
+@keyframes turn-over-right {
+  0.00% { transform: rotateX(0.00deg) rotateZ(-0.00deg); }
+  4.17% { transform: rotateX(0.76deg) rotateZ(-0.04deg); }
+  8.33% { transform: rotateX(3.03deg) rotateZ(-0.17deg); }
+  12.50% { transform: rotateX(6.77deg) rotateZ(-0.38deg); }
+  16.67% { transform: rotateX(11.92deg) rotateZ(-0.65deg); }
+  20.83% { transform: rotateX(18.39deg) rotateZ(-0.98deg); }
+  25.00% { transform: rotateX(26.07deg) rotateZ(-1.34deg); }
+  29.17% { transform: rotateX(34.82deg) rotateZ(-1.70deg); }
+  33.33% { transform: rotateX(44.50deg) rotateZ(-2.04deg); }
+  37.50% { transform: rotateX(54.94deg) rotateZ(-2.31deg); }
+  41.67% { transform: rotateX(65.97deg) rotateZ(-2.50deg); }
+  45.83% { transform: rotateX(77.38deg) rotateZ(-2.59deg); }
+  50.00% { transform: rotateX(89.00deg) rotateZ(-2.56deg); }
+  54.17% { transform: rotateX(100.62deg) rotateZ(-2.42deg); }
+  58.33% { transform: rotateX(112.03deg) rotateZ(-2.20deg); }
+  62.50% { transform: rotateX(123.06deg) rotateZ(-1.91deg); }
+  66.67% { transform: rotateX(133.50deg) rotateZ(-1.58deg); }
+  70.83% { transform: rotateX(143.18deg) rotateZ(-1.25deg); }
+  75.00% { transform: rotateX(151.93deg) rotateZ(-0.94deg); }
+  79.17% { transform: rotateX(159.61deg) rotateZ(-0.65deg); }
+  83.33% { transform: rotateX(166.08deg) rotateZ(-0.42deg); }
+  87.50% { transform: rotateX(171.23deg) rotateZ(-0.23deg); }
+  91.67% { transform: rotateX(174.97deg) rotateZ(-0.10deg); }
+  95.83% { transform: rotateX(177.24deg) rotateZ(-0.03deg); }
+  100.00% { transform: rotateX(178.00deg) rotateZ(-0.00deg); }
+}
+@keyframes turn-back-left {
+  0.00% { transform: rotateX(178.00deg) rotateZ(0.00deg); }
+  4.17% { transform: rotateX(177.24deg) rotateZ(0.03deg); }
+  8.33% { transform: rotateX(174.97deg) rotateZ(0.10deg); }
+  12.50% { transform: rotateX(171.23deg) rotateZ(0.23deg); }
+  16.67% { transform: rotateX(166.08deg) rotateZ(0.42deg); }
+  20.83% { transform: rotateX(159.61deg) rotateZ(0.65deg); }
+  25.00% { transform: rotateX(151.93deg) rotateZ(0.94deg); }
+  29.17% { transform: rotateX(143.18deg) rotateZ(1.25deg); }
+  33.33% { transform: rotateX(133.50deg) rotateZ(1.58deg); }
+  37.50% { transform: rotateX(123.06deg) rotateZ(1.91deg); }
+  41.67% { transform: rotateX(112.03deg) rotateZ(2.20deg); }
+  45.83% { transform: rotateX(100.62deg) rotateZ(2.42deg); }
+  50.00% { transform: rotateX(89.00deg) rotateZ(2.56deg); }
+  54.17% { transform: rotateX(77.38deg) rotateZ(2.59deg); }
+  58.33% { transform: rotateX(65.97deg) rotateZ(2.50deg); }
+  62.50% { transform: rotateX(54.94deg) rotateZ(2.31deg); }
+  66.67% { transform: rotateX(44.50deg) rotateZ(2.04deg); }
+  70.83% { transform: rotateX(34.82deg) rotateZ(1.70deg); }
+  75.00% { transform: rotateX(26.07deg) rotateZ(1.34deg); }
+  79.17% { transform: rotateX(18.39deg) rotateZ(0.98deg); }
+  83.33% { transform: rotateX(11.92deg) rotateZ(0.65deg); }
+  87.50% { transform: rotateX(6.77deg) rotateZ(0.38deg); }
+  91.67% { transform: rotateX(3.03deg) rotateZ(0.17deg); }
+  95.83% { transform: rotateX(0.76deg) rotateZ(0.04deg); }
+  100.00% { transform: rotateX(0.00deg) rotateZ(0.00deg); }
+}
+.leaf > .leaf-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 5px;
+}
+.leaf[data-turn="right"][data-flipped="true"] > .leaf-front::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M-1 10 L10 -1' stroke='%233a3530' stroke-width='0.8' stroke-linecap='round' opacity='0.5'/%3E%3C/svg%3E");
+  mask-image: linear-gradient(to top left, black, rgb(0 0 0 / 0.25) 45%, transparent 75%);
+  animation: turn-shade var(--flip-ms) ease-in-out both;
+}
+.leaf[data-turn="left"][data-flipped="false"] > .leaf-front::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M-1 10 L10 -1' stroke='%233a3530' stroke-width='0.8' stroke-linecap='round' opacity='0.5'/%3E%3C/svg%3E");
+  mask-image: linear-gradient(to top right, black, rgb(0 0 0 / 0.25) 45%, transparent 75%);
+  animation: turn-shade var(--flip-ms) ease-in-out both;
+}
+@keyframes turn-shade {
+  0% { opacity: 0; }
+  50% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+/* Pages further back in the book wait unseen. */
+.leaf[data-hidden="true"] {
+  visibility: hidden;
+}
+
+/* ---------- One authored moment: paint settling onto the page ---------- */
+@keyframes paint-settle {
+  from { opacity: 0; transform: scale(0.94) rotate(var(--r, 0deg)); filter: blur(3px); }
+  to   { opacity: 1; transform: scale(1) rotate(var(--r, 0deg)); filter: blur(0); }
+}
+.paint-settle {
+  animation: paint-settle 700ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- The paint ring ---------- */
+.ring-seg {
+  transition: filter 150ms var(--ease-out);
+}
+.ring-seg:hover {
+  filter: brightness(1.08) saturate(1.05);
+}
+.ring-seg:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-dasharray: 3 2;
+}
+
+/* ---------- The gentle reminder note ---------- */
+.gentle-note::backdrop {
+  background: rgb(47 43 39 / 0.22);
+  animation: note-fade 200ms var(--ease-out);
+}
+.gentle-note[open] {
+  animation: note-in 260ms var(--ease-out);
+}
+@keyframes note-fade {
+  from { opacity: 0; }
+}
+@keyframes note-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gentle-note[open],
+  .gentle-note::backdrop { animation: none; }
+}
+
+/* ---------- First-page hint: how to turn the page ---------- */
+.turn-hint {
+  animation: hint-in 600ms var(--ease-out) 1400ms both;
+}
+.turn-hint-text {
+  display: inline-block;
+  transform-origin: 100% 100%;
+  animation: hint-wiggle 2.8s ease-in-out 2s infinite;
+}
+.turn-hint-arrow {
+  animation: hint-bob 1.4s ease-in-out 2s infinite;
+}
+.turn-hint-arrow path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: hint-draw 500ms var(--ease-out) 1700ms forwards;
+}
+.turn-hint-arrow path + path { animation-delay: 2100ms; }
+/* Hide it while the corner itself is being hovered or focused. */
+.page-corner:is(:hover, :focus-visible) ~ .turn-hint { opacity: 0; transition: opacity 200ms; }
+@keyframes hint-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes hint-wiggle {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  78% { transform: rotate(-3deg); }
+  86% { transform: rotate(2.5deg); }
+  93% { transform: rotate(-1deg); }
+}
+@keyframes hint-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 3px 2px; }
+}
+@keyframes hint-draw { to { stroke-dashoffset: 0; } }
+.touch-only { display: none; }
+@media (hover: none) {
+  .hover-only { display: none; }
+  .touch-only { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-hint-arrow path { stroke-dashoffset: 0; }
+}
+
+/* ---------- Doodling (the last page only) ---------- */
+/* While the brush has paint, a drag on the page paints instead of scrolling or selecting. */
+[data-doodle="on"] {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------- The sticky note's resting caret ---------- */
+.note-caret {
+  animation: caret-blink 1.06s steps(1, end) infinite;
+}
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-caret { animation: none; }
+}
+
+/* ---------- Page corners: a dog-ear that curls up on hover, and turns the page on click ---------- */
+.page-curl {
+  /* Lies flat until the pointer is right over the corner. */
+  --curl: 0px;
+  position: absolute;
+  bottom: 0;
+  width: var(--curl);
+  height: var(--curl);
+  overflow: visible;
+  transition: width 280ms var(--ease-out), height 280ms var(--ease-out);
+}
+.page-corner[data-side="next"] .page-curl { right: 0; }
+.page-corner[data-side="back"] .page-curl { left: 0; }
+/* While its page turns, the corner keeps rolling up (forward) or unrolls (back). */
+.leaf[data-turn="right"][data-flipped="true"] .page-corner[data-side="next"] .page-curl {
+  animation: curl-roll calc(var(--flip-ms) * 0.55) ease-in both;
+}
+.leaf[data-turn="left"][data-flipped="false"] .page-corner[data-side="back"] .page-curl {
+  animation: curl-roll calc(var(--flip-ms) * 0.55) ease-out calc(var(--flip-ms) * 0.45) reverse both;
+}
+@keyframes curl-roll {
+  from { width: 40px; height: 40px; }
+  to { width: 150px; height: 150px; }
+}
+/* Touch screens can't hover, so they keep a small dog-ear to tap. */
+@media (hover: none) {
+  .page-curl { --curl: 18px; }
+}
+.page-corner:hover .page-curl,
+.page-corner:focus-visible .page-curl {
+  --curl: 40px;
+}
+.page-corner:active .page-curl {
+  --curl: 46px;
+}
+.page-corner:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 999px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-curl { transition: none; }
 }
