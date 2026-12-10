@@ -24,8 +24,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
-      <body className="desk flex min-h-full flex-col">
+    // suppressHydrationWarning: browser extensions (e.g. Grammarly) add attributes to
+    // <html>/<body> before React loads. This only silences attribute diffs on these two tags.
+    <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`} suppressHydrationWarning>
+      <body className="desk flex min-h-full flex-col" suppressHydrationWarning>
         {children}
       </body>
     </html>
