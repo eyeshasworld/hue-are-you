@@ -14,29 +14,39 @@ const BOARD_2 =
   "M66 28.5 C131 -1 244 7 291 58 C327 99 313 168 260 199.5 C211 229 147 235 101 219.5 C74.5 210 73 191 90.5 178 C109 164 112 141 91 133 C70.5 125 53 140 39 150 C19 163.5 4.6 141 7.6 110 C10.6 75.6 32 44.6 66 28.5";
 const HOLE = "M56 80 C56 70 66 64 77 66 C88 68 94 77 91 87 C88 97 76 101 66 98 C59 96 56 89 56 80 Z";
 
-/** Where the two paints sit on the board, as fractions of its box. */
-const WELLS = [
+/** Where the paints sit on the board, as fractions of its box, for two paints and for more. */
+const TWO = [
   { x: 0.5, y: 0.3 },
   { x: 0.75, y: 0.58 },
 ];
+const MANY = [
+  { x: 0.42, y: 0.24 }, { x: 0.63, y: 0.18 }, { x: 0.82, y: 0.33 },
+  { x: 0.52, y: 0.5 }, { x: 0.75, y: 0.58 }, { x: 0.52, y: 0.77 },
+  { x: 0.9, y: 0.6 }, { x: 0.32, y: 0.84 },
+];
+export const PALETTE_MAX = MANY.length;
 
 export interface PalettePaint {
   hex: Hex;
   label: string;
-  broken?: boolean;
+  /** A small pencil heart on the paint: whole, or cracked. Left out: no heart. */
+  heart?: "whole" | "broken";
 }
 
 /**
- * A wooden paint palette drawn in colored pencil, holding the person's two
- * paints. Each paint is a button; pressing one picks it up.
+ * A wooden paint palette drawn in colored pencil, holding up to eight paints
+ * (a person's two, or a group's). Each paint is a button; pressing one picks it up.
  */
 export function PaintPalette({ paints, selected, onPick, className }: {
-  paints: [PalettePaint, PalettePaint];
-  selected?: Hex | null;
+  paints: PalettePaint[];
+  /** Which paint is picked, by index. */
+  selected?: number | null;
   onPick: (i: number) => void;
   className?: string;
 }) {
   const id = useId().replace(/:/g, "");
+  const wells = paints.length <= 2 ? TWO : MANY;
+  const size = paints.length <= 2 ? "34%" : paints.length <= 4 ? "26%" : "21%";
   return (
     <div className={cn("relative aspect-[4/3]", className)}>
       <svg viewBox="0 0 320 240" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
@@ -79,22 +89,22 @@ export function PaintPalette({ paints, selected, onPick, className }: {
         <path d={HOLE} fill="none" stroke={GRAPHITE} strokeWidth="0.8" opacity="0.4" transform="translate(1 1)" filter={`url(#wob-${id})`} />
       </svg>
 
-      {paints.map((p, i) => (
+      {paints.slice(0, PALETTE_MAX).map((p, i) => (
         <button
           key={i}
           type="button"
           onClick={() => onPick(i)}
           aria-label={p.label}
-          aria-pressed={selected === p.hex}
-          className="group absolute w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          style={{ left: `${WELLS[i].x * 100}%`, top: `${WELLS[i].y * 100}%` }}
+          aria-pressed={selected === i}
+          className="group absolute -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          style={{ left: `${wells[i].x * 100}%`, top: `${wells[i].y * 100}%`, width: size }}
         >
-          <PaintSwatch hex={p.hex} shape="dab" seed={i * 13 + 5} decorative className="h-auto w-full transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.05] group-active:scale-[0.97]" />
+          <PaintSwatch hex={p.hex} shape="dab" seed={i * 13 + 5} decorative className={cn("h-auto w-full transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.05] group-active:scale-[0.97]", selected === i && "scale-[1.08]")} />
           {/* A pencil heart on the paint: whole for the one you're drawn to, cracked for the other. */}
-          <svg viewBox="0 0 24 24" className="pointer-events-none absolute -right-1 -top-1 h-[26%] w-[26%] overflow-visible" aria-hidden="true" fill="#fbf8f1" stroke={GRAPHITE} strokeLinecap="round" strokeLinejoin="round">
+          {p.heart ? <svg viewBox="0 0 24 24" className="pointer-events-none absolute -right-1 -top-1 h-[26%] w-[26%] overflow-visible" aria-hidden="true" fill="#fbf8f1" stroke={GRAPHITE} strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 20.2 C6.2 15.6 3 12.4 3 8.6 C3 6 5 4 7.5 4 C9.4 4 10.9 5.3 12 7 C13.1 5.3 14.6 4 16.5 4 C19 4 21 6 21 8.6 C21 12.4 17.8 15.6 12 20.2 Z" strokeWidth="1.7" />
-            {p.broken ? <path d="M12 7 L10.4 10.3 L13.2 12.6 L10.9 15.8 L12 20" fill="none" strokeWidth="1.5" /> : null}
-          </svg>
+            {p.heart === "broken" ? <path d="M12 7 L10.4 10.3 L13.2 12.6 L10.9 15.8 L12 20" fill="none" strokeWidth="1.5" /> : null}
+          </svg> : null}
         </button>
       ))}
     </div>
