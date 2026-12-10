@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { PaintSwatch } from "@/components/color/PaintSwatch";
 import { PencilBox } from "@/components/sketch/PencilBox";
 import { PencilSpiral } from "@/components/sketch/PencilSpiral";
-import { DoodleSurface } from "@/components/sketch/DoodleSurface";
+import { PencilCurl } from "@/components/sketch/PencilCurl";
 import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
 import { describeColor } from "@/lib/utils/color";
@@ -18,7 +18,7 @@ import { downloadCard, sharePath } from "./download-card";
 import { clearDraft, updateDraft, useIdentityDraft, type IdentityDraft } from "./draft-store";
 import { identityKey, validateIdentity, type ColorIdentity } from "@/lib/ai/identity";
 
-const FLIP_MS = 850;
+const FLIP_MS = 950;
 const PAGES = ["drawn", "avoid", "palette"] as const;
 
 const DEFAULT_DRAWN: Hex = "#7f8c5a";
@@ -40,6 +40,8 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   const draft = useIdentityDraft();
   const [open, setOpen] = useState(startOpen);
   const [page, setPage] = useState(0);
+  // Which way the last turn went, so the leaves that moved can turn from the corner that was picked up.
+  const [turn, setTurn] = useState<{ from: number; to: number } | null>(null);
   const headings = useRef<Array<HTMLHeadingElement | null>>([]);
 
   // After a flip lands, hand focus to the new page's question.
@@ -60,7 +62,9 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   // Every page starts with a clean brush.
   const turnTo = (next: number) => {
     setBrushPaint(null);
-    setPage(Math.max(0, Math.min(PAGES.length - 1, next)));
+    const to = Math.max(0, Math.min(PAGES.length - 1, next));
+    if (to !== page) setTurn({ from: page, to });
+    setPage(to);
   };
 
   return (
@@ -83,8 +87,15 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
               const i = PAGES.indexOf(name);
               const setHeading = (el: HTMLHeadingElement | null) => { headings.current[i] = el; };
               return (
-                <Leaf key={name} flipped={i < page} hidden={i > page + 1 || !open} active={open && i === page} z={10 + PAGES.length - i}>
-                  <PageFrame seed={i * 7 + 3} doodle={name !== "palette"}>
+                <Leaf
+                  key={name}
+                  flipped={i < page}
+                  hidden={i > page + 1 || !open}
+                  active={open && i === page}
+                  z={10 + PAGES.length - i}
+                  turn={turnOf(i, turn)}
+                >
+                  <PageFrame seed={i * 7 + 3}>
                     {name === "drawn" && (
                       <ColorPage
                         headingRef={setHeading}
@@ -119,7 +130,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                         draft={draft}
                         onBack={() => turnTo(1)}
                         onEdit={() => turnTo(0)}
-                        onStartOver={() => { clearDraft(); setBrushPaint(null, { wipe: true }); turnTo(0); }}
+                        onStartOver={() => { clearDraft(); setBrushPaint(null); turnTo(0); }}
                       />
                     )}
                   </PageFrame>
@@ -160,14 +171,22 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
 
 /* ------------------------------------------------------------------ */
 
-function Leaf({ flipped, hidden, active, z, back = "page", children }: {
-  flipped: boolean; hidden: boolean; active: boolean; z: number; back?: "page" | "cover"; children: ReactNode;
+/** Did leaf i move in the last turn? Forward turns are lifted by the right corner, backward ones by the left. */
+function turnOf(i: number, turn: { from: number; to: number } | null): "right" | "left" | undefined {
+  if (!turn) return undefined;
+  if (turn.to > turn.from) return i >= turn.from && i < turn.to ? "right" : undefined;
+  return i >= turn.to && i < turn.from ? "left" : undefined;
+}
+
+function Leaf({ flipped, hidden, active, z, back = "page", turn, children }: {
+  flipped: boolean; hidden: boolean; active: boolean; z: number; back?: "page" | "cover"; turn?: "right" | "left"; children: ReactNode;
 }) {
   return (
     <div
       className="leaf"
       data-flipped={flipped}
       data-hidden={hidden && !flipped}
+      data-turn={turn}
       // A leaf that's turned or waiting underneath can't be focused or clicked.
       inert={!active}
       style={{ zIndex: flipped ? z + 20 : z }}
@@ -185,16 +204,15 @@ function Leaf({ flipped, hidden, active, z, back = "page", children }: {
   );
 }
 
-function PageFrame({ seed, doodle = true, children }: { seed: number; doodle?: boolean; children: ReactNode }) {
+function PageFrame({ seed, children }: { seed: number; children: ReactNode }) {
   return (
-    // Once a paint is picked, the page itself can be doodled on (under the words and controls).
-    <DoodleSurface className="absolute inset-0" enabled={doodle}>
+    <div className="absolute inset-0">
       <PencilBox paper={PAGE_PAPER} seed={seed} radius={5} />
       {/* Content sits below the strip the spiral is punched through, and fits the page. */}
       <div className="absolute inset-x-0 top-6 bottom-0 z-[2] overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-10 sm:pt-8 lg:px-14">
         {children}
       </div>
-    </DoodleSurface>
+    </div>
   );
 }
 
@@ -258,8 +276,8 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
   const heading = "font-display outline-none text-[2.2rem] leading-[0.95] short:text-[1.8rem] sm:text-[2.8rem] lg:text-[min(3.75rem,8.2vh)]";
 
   return (
-    // Big screens: one grid with one spacing (--g) between the ring, the controls and the note, the whole set centered on the page.
-    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[min(46vh,360px,28vw)_minmax(210px,240px)_minmax(260px,420px)] lg:grid-rows-[minmax(0,1fr)_auto_auto_minmax(0,1fr)] lg:justify-center lg:gap-x-[var(--g)] lg:gap-y-0 lg:[--g:clamp(1.75rem,4vw,4rem)]">
+    // Big screens: one grid with one spacing (--g) between the controls, the ring (in the middle) and the note, the whole set centered on the page.
+    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[minmax(210px,240px)_min(46vh,360px,28vw)_minmax(260px,420px)] lg:grid-rows-[minmax(0,1fr)_auto_auto_minmax(0,1fr)] lg:justify-center lg:gap-x-[var(--g)] lg:gap-y-0 lg:[--g:clamp(1.75rem,4vw,4rem)]">
       <h1 id={`${id}-q`} ref={headingRef} tabIndex={-1} className={cn(heading, "shrink-0 lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:mb-[calc(var(--g)*0.8)]")}>{question}</h1>
 
       {/* The paint ring, with the person's own paint pooled in the middle. Takes whatever height is left. */}
@@ -267,11 +285,11 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
         value={hex}
         onChange={setHex}
         paintLabel={`${name.trim() || "Your color"}, ${hex.toUpperCase()}`}
-        className="min-h-[96px] flex-[3] lg:col-start-1 lg:row-start-3 lg:h-[min(46vh,360px,28vw)] lg:w-[min(46vh,360px,28vw)] lg:min-h-0 lg:flex-none"
+        className="min-h-[96px] flex-[3] lg:col-start-2 lg:row-start-3 lg:h-[min(46vh,360px,28vw)] lg:w-[min(46vh,360px,28vw)] lg:min-h-0 lg:flex-none"
       />
 
       {/* Name it, fine mixing, and (if wanted) an exact HEX. */}
-      <div className="flex shrink-0 flex-col gap-2 lg:col-start-2 lg:row-start-3 lg:gap-5 lg:self-center">
+      <div className="flex shrink-0 flex-col gap-2 lg:col-start-1 lg:row-start-3 lg:gap-5 lg:self-center">
         <div className="flex min-w-0 flex-col">
             <label htmlFor={`${id}-name`} className="sr-only">Give your color a name</label>
             <input
@@ -333,9 +351,9 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
 const NAME_MAX = 40;
 
 /**
- * A page corner you can turn. Always shows a small dog-ear (so touch users can
- * see it), curls up further on hover or keyboard focus, and turns the page on
- * click. Sits in the lower-left (back) or lower-right (forward) corner.
+ * A page corner you can turn. With a mouse it lies flat until the pointer is
+ * right over the corner, then curls up; touch screens keep a small dog-ear so
+ * there's something to tap. A click turns the page from that corner. Sits in the lower-left (back) or lower-right (forward) corner.
  */
 function PageCorner({ side, label, onClick }: { side: "back" | "next"; label: string; onClick: () => void }) {
   return (
@@ -345,12 +363,12 @@ function PageCorner({ side, label, onClick }: { side: "back" | "next"; label: st
       aria-label={label}
       title={label}
       className={cn(
-        "page-corner group/corner absolute bottom-0 z-[4] h-16 w-16 outline-none",
+        "page-corner group/corner absolute bottom-0 z-[4] h-12 w-12 outline-none",
         side === "next" ? "right-0" : "left-0",
       )}
       data-side={side}
     >
-      <span aria-hidden="true" className="page-curl" />
+      <PencilCurl flip={side === "back"} className="page-curl" />
     </button>
   );
 }

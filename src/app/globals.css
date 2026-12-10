@@ -15,7 +15,8 @@
   --kraft: #b48d64;        /* sketchbook cover board */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --fibres: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.6' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.17 0 0 0 0 0.08 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-  --flip-ms: 850ms;
+  --flip-ms: 950ms;
+  --ease-turn: cubic-bezier(0.45, 0.05, 0.25, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
@@ -190,6 +191,47 @@ textarea {
   visibility: hidden;
   transition: transform var(--flip-ms) var(--ease-in-out), visibility 0s linear var(--flip-ms);
 }
+/* A page turn picked up by its corner: the corner lifts first, the sheet
+   follows with a slight twist, then it settles flat as it goes over the spiral.
+   Pencil hatching sweeps across the sheet as it lifts, in place of a soft shadow. */
+.leaf[data-turn="right"][data-flipped="true"] { animation: turn-over-right var(--flip-ms) var(--ease-turn) both; }
+.leaf[data-turn="left"][data-flipped="false"] { animation: turn-back-left var(--flip-ms) var(--ease-turn) both; }
+@keyframes turn-over-right {
+  0%   { transform: rotateX(0deg) rotateZ(0deg); }
+  18%  { transform: rotateX(14deg) rotateZ(-3.5deg); }
+  55%  { transform: rotateX(96deg) rotateZ(-2.5deg); }
+  100% { transform: rotateX(178deg) rotateZ(0deg); }
+}
+@keyframes turn-back-left {
+  0%   { transform: rotateX(178deg) rotateZ(0deg); }
+  45%  { transform: rotateX(96deg) rotateZ(2.5deg); }
+  82%  { transform: rotateX(14deg) rotateZ(3.5deg); }
+  100% { transform: rotateX(0deg) rotateZ(0deg); }
+}
+.leaf > .leaf-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 5px;
+}
+.leaf[data-turn="right"][data-flipped="true"] > .leaf-front::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M-1 10 L10 -1' stroke='%233a3530' stroke-width='0.8' stroke-linecap='round' opacity='0.5'/%3E%3C/svg%3E");
+  mask-image: linear-gradient(to top left, black, rgb(0 0 0 / 0.25) 45%, transparent 75%);
+  animation: turn-shade var(--flip-ms) var(--ease-turn) both;
+}
+.leaf[data-turn="left"][data-flipped="false"] > .leaf-front::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M-1 10 L10 -1' stroke='%233a3530' stroke-width='0.8' stroke-linecap='round' opacity='0.5'/%3E%3C/svg%3E");
+  mask-image: linear-gradient(to top right, black, rgb(0 0 0 / 0.25) 45%, transparent 75%);
+  animation: turn-shade var(--flip-ms) var(--ease-turn) reverse both;
+}
+@keyframes turn-shade {
+  0% { opacity: 0; }
+  40% { opacity: 1; }
+  100% { opacity: 1; }
+}
 /* Pages further back in the book wait unseen. */
 .leaf[data-hidden="true"] {
   visibility: hidden;
@@ -245,20 +287,6 @@ textarea {
   .gentle-note::backdrop { animation: none; }
 }
 
-/* ---------- Doodling ---------- */
-/* While the brush has paint, a drag on the page paints instead of scrolling or
-   selecting; fields keep their usual touch behaviour. */
-[data-doodle="on"] {
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-[data-doodle="on"] :is(input, textarea) {
-  touch-action: auto;
-  -webkit-user-select: text;
-  user-select: text;
-}
-
 /* ---------- The sticky note's resting caret ---------- */
 .note-caret {
   animation: caret-blink 1.06s steps(1, end) infinite;
@@ -272,28 +300,26 @@ textarea {
 
 /* ---------- Page corners: a dog-ear that curls up on hover, and turns the page on click ---------- */
 .page-curl {
-  --curl: 22px;
+  /* Lies flat until the pointer is right over the corner. */
+  --curl: 0px;
   position: absolute;
   bottom: 0;
   width: var(--curl);
   height: var(--curl);
-  transition: width 260ms var(--ease-out), height 260ms var(--ease-out);
-  filter: drop-shadow(-1px -1px 1.5px rgb(47 43 39 / 0.22));
+  overflow: visible;
+  transition: width 280ms var(--ease-out), height 280ms var(--ease-out);
 }
-.page-corner[data-side="next"] .page-curl {
-  right: 0;
-  /* lower-right triangle: the page underneath; upper-left: the back of this page, folded over */
-  background: linear-gradient(315deg, #e4dccb 0 50%, #f3eee3 50%, #fbf8f1 100%);
-  border-top-left-radius: 2px;
-}
-.page-corner[data-side="back"] .page-curl {
-  left: 0;
-  background: linear-gradient(45deg, #e4dccb 0 50%, #f3eee3 50%, #fbf8f1 100%);
-  filter: drop-shadow(1px -1px 1.5px rgb(47 43 39 / 0.22));
-  border-top-right-radius: 2px;
+.page-corner[data-side="next"] .page-curl { right: 0; }
+.page-corner[data-side="back"] .page-curl { left: 0; }
+/* Touch screens can't hover, so they keep a small dog-ear to tap. */
+@media (hover: none) {
+  .page-curl { --curl: 18px; }
 }
 .page-corner:hover .page-curl,
 .page-corner:focus-visible .page-curl {
+  --curl: 40px;
+}
+.page-corner:active .page-curl {
   --curl: 46px;
 }
 .page-corner:focus-visible::after {

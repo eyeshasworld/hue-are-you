@@ -15,9 +15,9 @@ Set by the founder on 2026-12-10 after the first iteration.
 
 Temporary pieces: the paper grain and pencil textures are generated in code, so they can be swapped for scans of real drawings later.
 
-- **Doodling:** once a paint is picked, pressing and dragging on any empty part of a page paints a stroke in that color, under the words and controls (`DoodleSurface`). Fields, the ring, sliders and buttons never start a doodle. Doodles aren't saved; Start over wipes them.
 - **Buttons:** every button looks the same: ink lettering inside a soft pencil-drawn oval that fills with a light wash on hover. No boxes, paint strokes or underlines.
-- **Turning pages:** the lower corners of each page are the controls. A small dog-ear is always visible (so touch users can find it), it curls up on hover or keyboard focus, and a click turns the page. Each corner is a real button with a name ("Next color", "Previous page"…). No page numbers.
+- **Color page layout:** on big screens the paint ring sits in the middle, with the name, sliders and "add hex value instead" to its left and the sticky note to its right. No doodling.
+- **Turning pages:** the lower corners of each page are the controls. With a mouse the corner lies flat until the pointer is right over it (a 48px square), then curls up; touch screens keep a small dog-ear to tap. A click turns the page from that corner: the corner lifts first, the sheet follows with a slight twist and a passing shadow, and settles over the spiral (back turns mirror it from the left corner). Each corner is a real button with a name ("Next color", "Previous page"…). No page numbers.
 - **Spiral:** each coil comes up out of a punched hole, loops over the top edge and goes down behind the pages.
 - **Color identity:** the palette page shows a gentle reading of the two colors and the person's words: a short name, mood words, a few sentences, an observation and a question to think about. It sits apart from the person's own words and says it's a reading, not a rule. `POST /api/identity` uses OpenAI on the server when `OPENAI_API_KEY` is set, and a built-in reading otherwise or if the AI fails. It's made once per set of answers.
 - **No saving yet:** answers live in memory only, so reloading starts a fresh sketchbook. Save as image and Share link sit on the desk under the book once the palette shows.
