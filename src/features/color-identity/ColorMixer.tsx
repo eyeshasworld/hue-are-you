@@ -143,7 +143,7 @@ export function HexField({ value, onChange, autoFocus, onDone }: ColorMixerProps
         autoComplete="off"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-err` : undefined}
-        className="h-9 w-[6.5rem] rounded-md border border-ink/25 bg-transparent px-2 text-sm font-medium tracking-wide uppercase tabular-nums transition-colors hover:border-ink/50 focus-visible:border-ink focus-visible:outline-none aria-invalid:border-[#a33a2a]"
+        className="font-hex h-9 w-[6.5rem] rounded-md border border-ink/25 bg-transparent px-2 text-sm font-medium tracking-wide uppercase tabular-nums transition-colors hover:border-ink/50 focus-visible:border-ink focus-visible:outline-none aria-invalid:border-[#a33a2a]"
       />
       {error ? <p id={`${id}-err`} className="text-xs text-[#a33a2a]">{error}</p> : null}
     </div>

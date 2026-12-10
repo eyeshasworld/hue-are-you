@@ -30,8 +30,9 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
-  --font-display: var(--font-display-face), ui-serif, Georgia, serif;
-  --font-sans: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  /* All text is in the founder's face; anything it can't draw (digits, hyphens, accents) falls back to Shantell Sans per character. */
+  --font-display: var(--font-display-face), var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body-ayesha), var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -72,6 +73,12 @@ textarea {
 ::selection {
   background: var(--ink);
   color: var(--paper);
+}
+
+/* HEX values: AyeshaBold's small capitals and missing digits would mix two
+   faces inside one code, so codes use the fallback face whole. */
+.font-hex {
+  font-family: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Handwritten display text: the font's glyphs sit small in their box, so tighten. */

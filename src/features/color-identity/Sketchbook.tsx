@@ -616,7 +616,7 @@ function PaintDetail({ kind, hex, name, why }: { kind: "drawn" | "avoid"; hex: H
         <PencilHeart broken={kind === "avoid"} />
         {kind === "drawn" ? "the color you're most drawn to" : "the color you're least drawn to"}
       </p>
-      <p className="text-xs text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span> · {describeColor(hex)}</p>
+      <p className="text-xs text-ink-soft"><span className="italic">hex</span> <span className="font-hex font-medium tabular-nums text-ink">{hex.toUpperCase()}</span> · {describeColor(hex)}</p>
       <p className="max-h-[min(30vh,9lh)] overflow-y-auto text-[0.95rem] leading-snug text-ink">{why}</p>
       <p className="text-[0.7rem] text-ink-soft">on your brush now: doodle away</p>
     </div>
