@@ -2,26 +2,22 @@ import Link from "next/link";
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
+/** Every button on the site looks the same (the founder's call); `variant` is kept only so call sites read clearly. */
 type Variant = "primary" | "secondary" | "quiet";
-type Size = "md" | "lg";
+type Size = "sm" | "md" | "lg";
 
 const base =
-  "relative isolate inline-flex items-center justify-center gap-2 font-semibold transition-[color,transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink";
+  "relative isolate inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[color,transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink";
 
-const variants: Record<Variant, string> = {
-  primary: "text-paper hover:opacity-90",
-  secondary: "text-ink hover:opacity-80",
-  // Plain handwriting-like text: no underline, it just darkens on hover.
-  quiet: "rounded-sm font-medium text-ink-soft hover:text-ink",
-};
+const look = "text-paper hover:opacity-90";
 
 const sizes: Record<Size, string> = {
+  sm: "h-8 px-4 text-xs",
   md: "h-11 px-6 text-sm",
   lg: "h-12 px-8 text-base",
 };
 
-/** Brush colors for each kind of button: ink for the main action, a soft neutral wash for the rest. */
-const STROKE: Record<Exclude<Variant, "quiet">, string> = { primary: "#2f2b27", secondary: "#e4d9c3" };
+const INK = "#2f2b27";
 
 interface CommonProps {
   variant?: Variant;
@@ -37,10 +33,9 @@ type ButtonAsLink = CommonProps & Omit<ComponentProps<typeof Link>, "className" 
  * The backing: one loose brush stroke of paint, tapered at the start and
  * dry-brushed at the end, instead of a box.
  */
-function Stroke({ variant }: { variant: Variant }) {
+function Stroke() {
   const id = useId().replace(/:/g, "");
-  if (variant === "quiet") return null;
-  const fill = STROKE[variant];
+  const fill = INK;
   return (
     <svg className="absolute -inset-x-1 -inset-y-0.5 -z-10 h-[calc(100%+4px)] w-[calc(100%+8px)] overflow-visible" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -63,19 +58,20 @@ function Stroke({ variant }: { variant: Variant }) {
 
 /** A button, or a link styled as one when `href` is given. Painted as a brush stroke. */
 export function Button(props: ButtonAsButton | ButtonAsLink) {
-  const { variant = "primary", size = "md", className, children, ...rest } = props;
-  const classes = cn(base, variants[variant], variant !== "quiet" && sizes[size], className);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { variant, size = "md", className, children, ...rest } = props;
+  const classes = cn(base, look, sizes[size], className);
   if (rest.href !== undefined) {
     return (
       <Link {...(rest as Omit<ButtonAsLink, keyof CommonProps>)} className={classes}>
-        <Stroke variant={variant} />
+        <Stroke />
         {children}
       </Link>
     );
   }
   return (
     <button type="button" {...(rest as Omit<ButtonAsButton, keyof CommonProps>)} className={classes}>
-      <Stroke variant={variant} />
+      <Stroke />
       {children}
     </button>
   );

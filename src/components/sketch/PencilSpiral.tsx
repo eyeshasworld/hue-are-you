@@ -16,16 +16,16 @@ export function PencilSpiral({ className }: { className?: string }) {
   // The svg straddles the book's top edge: the edge sits at its vertical middle.
   let loops: Array<{ x: number; front: string; back: string; hole: { x: number; y: number } }> = [];
   if (size) {
-    const gap = size.w < 500 ? 26 : 32;
+    const gap = size.w < 500 ? 30 : 38;
     const count = Math.max(6, Math.floor(size.w / gap));
     const step = size.w / count;
     const edge = size.h / 2;
     const rand = seededRandom(7);
     loops = Array.from({ length: count }, (_, i) => {
       const x = step * (i + 0.5) + (rand() - 0.5) * 1.2;
-      const holeY = edge + 8.5;
-      const top = 2.5 + rand() * 1.5;
-      const lean = 4.5 + rand() * 1.2; // the coil is wound on a slant, like a real spiral
+      const holeY = edge + 11;
+      const top = 2 + rand() * 1.5;
+      const lean = 6.5 + rand() * 1.4; // the coil is wound on a slant, like a real spiral
       // Front: out of the punched hole and up over the top edge.
       const front = `M${x.toFixed(1)},${(holeY - 1).toFixed(1)} C${(x - 1.6).toFixed(1)},${(edge - 2).toFixed(1)} ${(x - 0.6).toFixed(1)},${(top + 1).toFixed(1)} ${(x + lean * 0.55).toFixed(1)},${top.toFixed(1)}`;
       // Back: over the top and down behind the pages; it stops where the book's edge hides it.
@@ -47,12 +47,12 @@ export function PencilSpiral({ className }: { className?: string }) {
           {loops.map((l, i) => (
             <g key={i}>
               {/* the punched hole in the pages */}
-              <ellipse cx={l.hole.x} cy={l.hole.y} rx="3.3" ry="3" fill="#d9d1c2" stroke={GRAPHITE} strokeWidth="0.9" />
-              <ellipse cx={l.hole.x} cy={l.hole.y + 0.6} rx="2.2" ry="1.8" fill={GRAPHITE} fillOpacity="0.55" stroke="none" />
+              <ellipse cx={l.hole.x} cy={l.hole.y} rx="4.4" ry="4" fill="#d9d1c2" stroke={GRAPHITE} strokeWidth="1" />
+              <ellipse cx={l.hole.x} cy={l.hole.y + 0.8} rx="3" ry="2.5" fill={GRAPHITE} fillOpacity="0.55" stroke="none" />
               {/* the wire going behind, a touch lighter, then the wire in front */}
-              <path d={l.back} strokeWidth="1.8" opacity="0.7" />
-              <path d={l.front} strokeWidth="2.1" />
-              <path d={l.front} strokeWidth="0.7" stroke="#fbf8f1" opacity="0.55" transform="translate(-0.5 0)" />
+              <path d={l.back} strokeWidth="2.4" opacity="0.7" />
+              <path d={l.front} strokeWidth="2.8" />
+              <path d={l.front} strokeWidth="0.9" stroke="#fbf8f1" opacity="0.55" transform="translate(-0.6 0)" />
             </g>
           ))}
         </g>

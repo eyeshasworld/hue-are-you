@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useBrushCleanings, useBrushPaint } from "@/lib/cursor/brush-cursor";
+import { Button } from "@/components/ui/Button";
 
 /** Anything you'd press, type in or pick from never starts a doodle. */
 const INTERACTIVE = "button, a, input, textarea, select, label, [role='radio'], [role='button'], [contenteditable], dialog";
@@ -120,13 +121,9 @@ export function DoodleSurface({ children, className, enabled = true }: { childre
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] h-full w-full" />
       {children}
       {inkedAt === cleanings ? (
-        <button
-          type="button"
-          onClick={wipe}
-          className="absolute right-10 bottom-1 z-[3] rounded-sm px-1.5 py-0.5 text-xs text-ink-soft underline decoration-wavy decoration-ink/30 underline-offset-[3px] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-ink sm:right-12"
-        >
+        <Button size="sm" onClick={wipe} className="absolute bottom-1.5 left-1/2 z-[3] -translate-x-1/2">
           clear doodles
-        </button>
+        </Button>
       ) : null}
     </div>
   );

@@ -26,7 +26,8 @@ interface IdentityCardProps {
 
 /** Break text into lines of roughly `max` characters, up to `maxLines`, ending with … if cut. */
 function wrap(text: string, max: number, maxLines: number): string[] {
-  const words = text.trim().replace(/\s+/g, " ").split(" ");
+  // Very long unbroken "words" are cut into pieces so they can't run off the card.
+  const words = text.trim().replace(/\s+/g, " ").split(" ").flatMap((w) => w.match(new RegExp(`.{1,${max}}`, "g")) ?? [w]);
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
@@ -46,6 +47,7 @@ function wrap(text: string, max: number, maxLines: number): string[] {
   return lines;
 }
 
+const HEART = "M12 20.2 C6.2 15.6 3 12.4 3 8.6 C3 6 5 4 7.5 4 C9.4 4 10.9 5.3 12 7 C13.1 5.3 14.6 4 16.5 4 C19 4 21 6 21 8.6 C21 12.4 17.8 15.6 12 20.2 Z";
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 const INK = "#2f2b27";
@@ -63,9 +65,9 @@ interface RowProps {
 
 function Row({ hex, label, name, why, y, swatchLeft, tilt }: RowProps) {
   const seed = hashSeed(hex + label) % 1000;
-  const [vw, vh] = PAINT_VIEWBOX.swatch;
-  const sw = 500, sh = (sw * vh) / vw;
-  const swatchX = swatchLeft ? 70 : 1080 - 70 - sw;
+  const [vw, vh] = PAINT_VIEWBOX.dab;
+  const sw = 380, sh = (sw * vh) / vw;
+  const swatchX = swatchLeft ? 110 : 1080 - 110 - sw;
   const textX = swatchLeft ? 610 : 70;
   const nameHand = name ? fitsDisplayFont(name) : true;
   const nameLines = name ? wrap(name, nameHand ? 17 : 20, 2) : [];
@@ -78,12 +80,17 @@ function Row({ hex, label, name, why, y, swatchLeft, tilt }: RowProps) {
   return (
     <g>
       <defs>
-        <PaintFilter id={id} seed={seed} shape="swatch" />
+        <PaintFilter id={id} seed={seed} shape="dab" />
       </defs>
       <g transform={`translate(${swatchX} ${y}) rotate(${tilt} ${sw / 2} ${sh / 2}) scale(${sw / vw})`}>
-        <path d={paintPath("swatch", seed, vw, vh)} fill={hex} filter={`url(#${id})`} />
+        <path d={paintPath("dab", seed, vw, vh)} fill={hex} filter={`url(#${id})`} />
       </g>
-      <text x={textX} y={y + 30} fontFamily={SANS} fontSize="26" fill={PENCIL} letterSpacing="1">{label}</text>
+      {/* A pencil heart instead of a label: whole for drawn to, cracked for least drawn to. */}
+      <g transform={`translate(${textX} ${y - 6}) scale(1.7)`} fill="none" stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+        <title>{label}</title>
+        <path d={HEART} strokeWidth="1.6" />
+        {label !== "drawn to" ? <path d="M12 7 L10.4 10.3 L13.2 12.6 L10.9 15.8 L12 20" strokeWidth="1.5" /> : null}
+      </g>
       {nameLines.map((line, i) => (
         <text key={i} x={textX} y={y + 92 + i * 64} fontFamily={nameHand ? `${CARD_FONT}, ${SERIF}` : SERIF} fontSize={nameHand ? 64 : 48} fill={INK}>
           {line}
@@ -140,7 +147,7 @@ export function IdentityCard({ drawnHex, avoidHex, drawnName, avoidName, drawnWh
       <line x1="380" x2="700" y1="200" y2="196" stroke={PENCIL} strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
 
       <Row hex={drawnHex} label="drawn to" name={drawnName} why={drawnWhy} y={270} swatchLeft tilt={-2} />
-      <Row hex={avoidHex} label="not for me" name={avoidName} why={avoidWhy} y={700} swatchLeft={false} tilt={1.5} />
+      <Row hex={avoidHex} label="least drawn to" name={avoidName} why={avoidWhy} y={700} swatchLeft={false} tilt={1.5} />
 
       <line x1="70" x2="1010" y1="1205" y2="1207" stroke={PENCIL} strokeWidth="1.5" strokeLinecap="round" opacity="0.45" />
       {dateLabel ? (

@@ -9,6 +9,7 @@ import { PencilSpiral } from "@/components/sketch/PencilSpiral";
 import { DoodleSurface } from "@/components/sketch/DoodleSurface";
 import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
+import { describeColor } from "@/lib/utils/color";
 import { setBrushPaint } from "@/lib/cursor/brush-cursor";
 import { ColorMixer, HexField } from "./ColorMixer";
 import { ColorRing } from "./ColorRing";
@@ -83,7 +84,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
               const setHeading = (el: HTMLHeadingElement | null) => { headings.current[i] = el; };
               return (
                 <Leaf key={name} flipped={i < page} hidden={i > page + 1 || !open} active={open && i === page} z={10 + PAGES.length - i}>
-                  <PageFrame number={i + 1} seed={i * 7 + 3} doodle={name !== "palette"}>
+                  <PageFrame seed={i * 7 + 3} doodle={name !== "palette"}>
                     {name === "drawn" && (
                       <ColorPage
                         headingRef={setHeading}
@@ -116,6 +117,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                       <PalettePage
                         headingRef={setHeading}
                         draft={draft}
+                        onBack={() => turnTo(1)}
                         onEdit={() => turnTo(0)}
                         onStartOver={() => { clearDraft(); setBrushPaint(null, { wipe: true }); turnTo(0); }}
                       />
@@ -147,7 +149,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
           </div>
         </Leaf>
 
-        <div className="pointer-events-none absolute inset-x-5 -top-[18px] z-[90] h-9 sm:inset-x-10">
+        <div className="pointer-events-none absolute inset-x-2 -top-[26px] z-[90] h-[52px] sm:inset-x-3">
           <PencilSpiral className="h-full w-full overflow-visible" />
         </div>
       </div>
@@ -183,7 +185,7 @@ function Leaf({ flipped, hidden, active, z, back = "page", children }: {
   );
 }
 
-function PageFrame({ number, seed, doodle = true, children }: { number: number; seed: number; doodle?: boolean; children: ReactNode }) {
+function PageFrame({ seed, doodle = true, children }: { seed: number; doodle?: boolean; children: ReactNode }) {
   return (
     // Once a paint is picked, the page itself can be doodled on (under the words and controls).
     <DoodleSurface className="absolute inset-0" enabled={doodle}>
@@ -192,7 +194,6 @@ function PageFrame({ number, seed, doodle = true, children }: { number: number; 
       <div className="absolute inset-x-0 top-6 bottom-0 z-[2] overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-10 sm:pt-8 lg:px-14">
         {children}
       </div>
-      <p className="absolute right-4 bottom-2 z-[2] text-xs text-ink-soft tabular-nums sm:right-6" aria-hidden="true">{number}</p>
     </DoodleSurface>
   );
 }
@@ -215,7 +216,7 @@ type FieldError = { field: "name" | "why" } | null;
 
 const REMINDERS = {
   name: { title: "name it first", body: "Give your color a name, anything that feels right. It's how you'll know it in your palette." },
-  why: { title: "one more thing", body: "Your why is what makes this palette yours. A few words, even just a feeling, is enough to turn the page." },
+  why: { title: "one more thing", body: "Your why is what makes this palette yours. A few words, even just a feeling, is good enough." },
 } as const;
 
 /**
@@ -257,19 +258,23 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
   const heading = "font-display outline-none text-[2.2rem] leading-[0.95] short:text-[1.8rem] sm:text-[2.8rem] lg:text-[min(3.75rem,8.2vh)]";
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(220px,250px)_minmax(0,0.9fr)] lg:gap-x-12 lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-y-[3vh]">
-      <h1 id={`${id}-q`} ref={headingRef} tabIndex={-1} className={cn(heading, "shrink-0 lg:col-span-2")}>{question}</h1>
+    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-12 lg:gap-y-3">
+      {/* On a big screen the question, ring and controls sit together as one block, centered on the page. */}
+      <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:justify-center lg:gap-[4.5vh]">
+      <h1 id={`${id}-q`} ref={headingRef} tabIndex={-1} className={cn(heading, "shrink-0")}>{question}</h1>
+
+      <div className="contents lg:flex lg:min-h-0 lg:items-center lg:gap-[clamp(2rem,4vw,3.5rem)]">
 
       {/* The paint ring, with the person's own paint pooled in the middle. Takes whatever height is left. */}
       <ColorRing
         value={hex}
         onChange={setHex}
         paintLabel={`${name.trim() || "Your color"}, ${hex.toUpperCase()}`}
-        className="min-h-[96px] flex-[3] lg:col-start-1 lg:row-start-2 lg:min-h-0"
+        className="min-h-[96px] flex-[3] lg:aspect-square lg:w-[min(46vh,380px)] lg:flex-none lg:min-h-0"
       />
 
       {/* Name it, its HEX, and fine mixing. */}
-      <div className="flex shrink-0 flex-col gap-2 lg:col-start-2 lg:row-start-2 lg:justify-center lg:gap-5">
+      <div className="flex shrink-0 flex-col gap-2 lg:w-[250px] lg:gap-5">
         <div className="flex items-end gap-3 lg:flex-col lg:items-stretch">
           <div className="flex min-w-0 flex-1 flex-col">
             <label htmlFor={`${id}-name`} className="sr-only">Give your color a name</label>
@@ -292,9 +297,11 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
         </div>
         <ColorMixer value={hex} onChange={setHex} />
       </div>
+      </div>
+      </div>
 
       {/* The why: a neutral sticky note taped to the page, with the question on it and room to write. */}
-      <section className="flex min-h-min flex-[2] flex-col gap-2.5 sm:gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:justify-center lg:pl-2" aria-labelledby={`${id}-why`}>
+      <section className="flex min-h-min flex-[2] flex-col gap-2.5 sm:gap-4 lg:min-h-0 lg:justify-center lg:pl-2" aria-labelledby={`${id}-why`}>
         <div className="sticky-note relative flex min-h-[8.5rem] flex-1 rotate-[0.8deg] flex-col short:min-h-[7rem] lg:max-h-[min(420px,60vh)]">
           <PencilBox shade={STICKY} paper={PAGE_PAPER} seed={64} radius={2} />
           <span aria-hidden="true" className="absolute -top-2.5 left-1/2 z-[1] h-5 w-16 -translate-x-1/2 -rotate-2 bg-[#e8dfcc]/80 shadow-[0_1px_0_rgb(47_43_39/0.12)]" />
@@ -316,11 +323,13 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
             )}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
-          <Button size="lg" onClick={next}>{nextLabel}</Button>
-          {onBack ? <Button variant="quiet" onClick={onBack}>Previous page</Button> : null}
-        </div>
       </section>
+
+      {/* Turning pages: back on the left edge, forward on the right, like a book. */}
+      <nav aria-label="Pages" className="flex shrink-0 items-center justify-between lg:col-span-2">
+        {onBack ? <Button onClick={onBack} aria-label="Previous page" size="lg" className="px-6 text-2xl leading-none">&lt;</Button> : <span />}
+        <Button onClick={next} aria-label={nextLabel} size="lg" className="px-6 text-2xl leading-none">&gt;</Button>
+      </nav>
 
       <GentleNote open={error !== null} title={error ? REMINDERS[error.field].title : ""} onClose={closeReminder}>
         {error ? REMINDERS[error.field].body : ""}
@@ -363,9 +372,10 @@ function GentleNote({ open, title, children, onClose }: { open: boolean; title: 
 
 /* ------------------------------------------------------------------ */
 
-function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
+function PalettePage({ headingRef, draft, onBack, onEdit, onStartOver }: {
   headingRef: (el: HTMLHeadingElement | null) => void;
   draft: IdentityDraft;
+  onBack: () => void;
   onEdit: () => void;
   onStartOver: () => void;
 }) {
@@ -376,8 +386,8 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
   const identity = useColorIdentity(draft);
 
   const entries = [
-    { hex: drawn, name: draft.drawnName, label: "drawn to", why: draft.drawnWhy },
-    { hex: avoid, name: draft.avoidName, label: "not for me", why: draft.avoidWhy },
+    { kind: "drawn" as const, hex: drawn, name: draft.drawnName, label: "most drawn to", why: draft.drawnWhy },
+    { kind: "avoid" as const, hex: avoid, name: draft.avoidName, label: "least drawn to", why: draft.avoidWhy },
   ];
 
   return (
@@ -387,14 +397,13 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
         <p className="text-sm text-ink-soft">{dateLabel}</p>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center-safe lg:gap-12">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center-safe lg:gap-12">
       {/* Like a page of paint samples: small, each one labelled. Click one to read why. */}
       <div className="flex shrink-0 flex-col items-center justify-center-safe gap-3 sm:gap-4 lg:h-full lg:min-h-0">
         <ul className="flex items-start justify-center gap-x-[clamp(0.75rem,3vw,2.5rem)]">
           {entries.map((e, i) => (
             <PaletteEntry
               key={e.label}
-              number={i + 1}
               {...e}
               open={opened[i]}
               onToggle={() => setOpened((o) => o.map((v, j) => (j === i ? !v : v)))}
@@ -403,13 +412,16 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
         </ul>
       </div>
 
-      <IdentityReading state={identity} />
+      <IdentityReading state={identity} hideOnSmall={opened.some(Boolean)} />
       </div>
 
-      <div className="flex justify-end gap-6 text-sm">
-        <Button variant="quiet" onClick={onEdit}>Change my answers</Button>
-        <Button variant="quiet" onClick={onStartOver}>Start over</Button>
-      </div>
+      <nav aria-label="Pages" className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <Button onClick={onBack} aria-label="Previous page" size="lg" className="px-6 text-2xl leading-none">&lt;</Button>
+        <span className="flex gap-3">
+          <Button onClick={onEdit}>Edit answers</Button>
+          <Button onClick={onStartOver}>Start over</Button>
+        </span>
+      </nav>
     </div>
   );
 }
@@ -449,21 +461,21 @@ function useColorIdentity(draft: IdentityDraft): IdentityState {
 }
 
 /** The reading, kept visibly apart from the person's own words. */
-function IdentityReading({ state }: { state: IdentityState }) {
+function IdentityReading({ state, hideOnSmall }: { state: IdentityState; hideOnSmall?: boolean }) {
   return (
-    <section aria-labelledby="identity-title" aria-busy={state.status === "loading"} className="flex min-h-0 flex-col gap-2 text-center lg:gap-3 lg:text-left">
+    <section aria-labelledby="identity-title" aria-busy={state.status === "loading"} className={cn("flex min-h-0 flex-col gap-1.5 text-center lg:gap-2.5 lg:text-left [overflow-wrap:anywhere]", hideOnSmall && "max-lg:hidden")}>
       <p className="text-xs tracking-wide text-ink-soft">your color identity</p>
       {state.status === "ready" ? (
         <>
-          <h2 id="identity-title" className={cn("text-ink", handwrittenClass(state.identity.title) === "font-display" ? "font-display text-[2rem] leading-[1] sm:text-[2.6rem]" : "text-2xl font-semibold")}>
+          <h2 id="identity-title" className={cn("text-ink", handwrittenClass(state.identity.title) === "font-display" ? "font-display text-[1.75rem] leading-[1] sm:text-[2.3rem]" : "text-2xl font-semibold")}>
             {state.identity.title}
           </h2>
           <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-ink-soft lg:justify-start" aria-label="Mood words">
             {state.identity.moodWords.map((w) => <li key={w}>{w}</li>)}
           </ul>
-          <p className="line-clamp-4 text-base leading-snug text-ink short:line-clamp-3 lg:line-clamp-5 lg:text-[min(1.125rem,2.6vh)]">{state.identity.interpretation}</p>
-          <p className="hidden text-sm leading-snug text-ink-soft lg:[@media(min-height:700px)]:block">{state.identity.observation}</p>
-          {state.identity.question ? <p className="hidden text-sm leading-snug text-ink lg:[@media(min-height:780px)]:block"><span className="text-ink-soft">to think about: </span>{state.identity.question}</p> : null}
+          <p className="line-clamp-3 text-[0.95rem] leading-snug text-ink lg:line-clamp-4 lg:text-[min(1.0625rem,2.5vh)] lg:[@media(min-height:820px)]:line-clamp-none">{state.identity.interpretation}</p>
+          <p className="hidden text-sm leading-snug text-ink-soft lg:[@media(min-height:820px)]:block">{state.identity.observation}</p>
+          {state.identity.question ? <p className="hidden text-sm leading-snug text-ink lg:[@media(min-height:900px)]:block"><span className="text-ink-soft">to think about: </span>{state.identity.question}</p> : null}
           <p className="text-[0.7rem] text-ink-soft/80">
             {state.identity.source === "ai" ? "A gentle reading written by AI from your colors and words. Not a rule." : "A gentle reading of your colors and words. Not a rule."}
           </p>
@@ -520,12 +532,12 @@ function PaletteActions({ shown, draft }: { shown: boolean; draft: IdentityDraft
       inert={!shown}
     >
       <div className="min-h-0 overflow-hidden">
-        <div className="flex flex-col items-center gap-1 pt-6 sm:pt-7">
+        <div className="relative flex flex-col items-center pt-4 pb-1 sm:pt-5">
           <div className="flex items-center gap-4">
             <Button onClick={save}>Save as image</Button>
             <Button onClick={share}>Share link</Button>
           </div>
-          <p className="min-h-5 text-sm text-ink-soft" role="status">{status}</p>
+          <p className={cn("fixed bottom-3 left-1/2 z-[95] -translate-x-1/2 rounded-full bg-paper/95 px-3 py-1 text-xs text-ink-soft shadow-[0_1px_0_rgb(47_43_39/0.12)] transition-opacity", status ? "opacity-100" : "opacity-0")} role="status">{status}</p>
         </div>
       </div>
       {/* The downloadable card, drawn off-screen. */}
@@ -536,16 +548,31 @@ function PaletteActions({ shown, draft }: { shown: boolean; draft: IdentityDraft
   );
 }
 
-function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
-  number: number; hex: Hex; name: string; label: string; why: string; open: boolean; onToggle: () => void;
+const HEART = "M12 20.2 C6.2 15.6 3 12.4 3 8.6 C3 6 5 4 7.5 4 C9.4 4 10.9 5.3 12 7 C13.1 5.3 14.6 4 16.5 4 C19 4 21 6 21 8.6 C21 12.4 17.8 15.6 12 20.2 Z";
+
+/** A small pencil heart: whole for the color you're drawn to, cracked for the one you're not. */
+function PencilHeart({ broken }: { broken?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-6 w-6 overflow-visible" aria-hidden="true" fill="none" stroke="var(--ink)" strokeLinecap="round" strokeLinejoin="round">
+      <path d={HEART} strokeWidth="1.6" />
+      <path d={HEART} strokeWidth="0.7" opacity="0.45" transform="translate(0.6 0.4)" />
+      {broken ? <path d="M12 7 L10.4 10.3 L13.2 12.6 L10.9 15.8 L12 20" strokeWidth="1.5" /> : null}
+    </svg>
+  );
+}
+
+function PaletteEntry({ kind, hex, name, label, why, open, onToggle }: {
+  kind: "drawn" | "avoid"; hex: Hex; name: string; label: string; why: string; open: boolean; onToggle: () => void;
 }) {
   const whyId = useId();
-  const title = name || label;
+  const title = name || describeColor(hex);
+  // The color you're drawn to is the bigger paint; the other sits smaller beside it.
+  const size = kind === "drawn"
+    ? (open ? "min(17vh, 150px, 30vw)" : "min(15vh, 124px, 26vw)")
+    : (open ? "min(14vh, 116px, 24vw)" : "min(10vh, 84px, 19vw)");
   return (
     <li className="flex w-[min(42vw,14rem)] flex-col items-center text-center">
-      <span className="text-xs tracking-[0.2em] text-ink-soft tabular-nums">
-        {String(number).padStart(2, "0")}<span className="tracking-normal"> · {label}</span>
-      </span>
+      <PencilHeart broken={kind === "avoid"} />
       <button
         type="button"
         onClick={onToggle}
@@ -555,14 +582,14 @@ function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
       >
         <span
           className="block transition-[width] duration-500 ease-[var(--ease-out)]"
-          style={{ width: open ? "min(17vh, 140px, 28vw)" : "min(12vh, 100px, 22vw)" }}
+          style={{ width: size }}
         >
           <PaintSwatch hex={hex} shape="dab" decorative className="h-auto w-full transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.04] group-active:scale-[0.98]" />
         </span>
-        <span className={cn("max-w-full break-words", handwrittenClass(title) === "font-display" ? "font-display text-[1.75rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold leading-tight")}>
+        <span className={cn("line-clamp-2 max-w-full [overflow-wrap:anywhere] [@media(max-height:700px)]:line-clamp-1", handwrittenClass(title) === "font-display" ? "font-display text-[1.75rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold leading-tight")}>
           {title}
         </span>
-        <span className="sr-only">, {hex.toUpperCase()}{open ? ", hide why" : ", show why"}</span>
+        <span className="sr-only">, {label}, {hex.toUpperCase()}{open ? ", hide why" : ", show why"}</span>
       </button>
       {/* The why unfolds under the color. */}
       <div
@@ -573,7 +600,7 @@ function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
       >
         <div className="min-h-0 overflow-hidden">
           <p className="pt-1 text-xs text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span></p>
-          <p className="max-h-[11vh] overflow-y-auto pt-2 sm:max-h-[18vh] text-base leading-snug text-ink sm:text-lg">{why}</p>
+          <p className="mt-2 max-h-[calc(3lh)] overflow-y-auto text-base leading-snug text-ink [overflow-wrap:anywhere] sm:text-lg [@media(max-height:700px)]:max-h-[calc(2lh)]">{why}</p>
         </div>
       </div>
     </li>

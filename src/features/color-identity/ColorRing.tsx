@@ -112,8 +112,8 @@ export function ColorRing({ value, onChange, paintLabel, className }: ColorRingP
           ) : null}
         </svg>
         {/* The person's paint, pooled in the middle of the ring. */}
-        <div className="pointer-events-none absolute inset-[24%] flex items-center justify-center">
-          <PaintSwatch hex={value} label={paintLabel} className="h-auto w-full" />
+        <div className="pointer-events-none absolute inset-[22%] flex items-center justify-center">
+          <PaintSwatch hex={value} shape="dab" label={paintLabel} className="h-auto w-full" />
         </div>
       </div>
     </div>
