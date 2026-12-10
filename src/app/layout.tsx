@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Geist } from "next/font/google";
+import { Shantell_Sans } from "next/font/google";
 import "./globals.css";
 
 // Founder-supplied display face. Lives in public/fonts so it can be swapped
@@ -11,10 +11,12 @@ const display = localFont({
   display: "swap",
 });
 
-// Temporary body face until the founder supplies one.
-const body = Geist({
+// Body and UI face: Shantell Sans, drawn by the artist Shantell Martin. Its
+// "informal" and "bounce" axes give a hand-lettered wobble that still reads easily.
+const body = Shantell_Sans({
   variable: "--font-body-face",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
+  axes: ["INFM", "BNCE"],
 });
 
 export const metadata: Metadata = {

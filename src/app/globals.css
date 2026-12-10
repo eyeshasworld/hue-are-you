@@ -10,7 +10,8 @@
   --ink: #2f2b27;          /* soft graphite-black for text */
   --ink-soft: #6e655b;     /* pencil grey for notes (5.3:1 on paper) */
   --line: #d4cab8;         /* faint pencil rule */
-  --desk: #d8cfc0;         /* the table the sketchbook sits on */
+  --desk: #f1ebdf;         /* the drawing paper the sketchbook is drawn on */
+  --page: #fbf8f1;         /* a sketchbook page, a shade lighter */
   --kraft: #b48d64;        /* sketchbook cover board */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --fibres: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.6' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.17 0 0 0 0 0.08 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
@@ -18,6 +19,9 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
+
+/* Phones with little height (e.g. iPhone SE): squeeze so each page still fits. */
+@custom-variant short (@media (max-height: 720px) and (max-width: 1023px));
 
 @theme inline {
   --color-paper: var(--paper);
@@ -33,6 +37,7 @@ body {
   background-color: var(--desk);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-variation-settings: "INFM" 45, "BNCE" 25;
   caret-color: var(--ink);
 }
 
@@ -120,6 +125,7 @@ body {
 }
 .book {
   transform-style: preserve-3d;
+  will-change: transform;
   transition: transform 1100ms var(--ease-in-out), translate 1100ms var(--ease-in-out);
 }
 /* Closed: a smaller book sitting on the desk. Open: the camera moves down onto the first page. */
@@ -137,6 +143,7 @@ body {
 .leaf {
   position: absolute;
   inset: 0;
+  will-change: transform;
   transform-origin: 50% 0%;
   transform-style: preserve-3d;
   transition: transform var(--flip-ms) var(--ease-in-out), visibility 0s linear 0s;

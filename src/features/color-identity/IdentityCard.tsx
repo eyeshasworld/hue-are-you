@@ -131,9 +131,8 @@ export function IdentityCard({ drawnHex, avoidHex, drawnWhy, avoidWhy, dateLabel
       <Row hex={avoidHex} label="not for me" why={avoidWhy} y={700} swatchLeft={false} tilt={1.5} />
 
       <line x1="70" x2="1010" y1="1205" y2="1207" stroke={PENCIL} strokeWidth="1.5" strokeLinecap="round" opacity="0.45" />
-      <text x="70" y="1262" fontFamily={`${CARD_FONT}, ${SERIF}`} fontSize="36" fill={PENCIL}>more than a favorite color</text>
       {dateLabel ? (
-        <text x="1010" y="1262" textAnchor="end" fontFamily={SANS} fontSize="22" fill={PENCIL}>{dateLabel}</text>
+        <text x={width / 2} y="1262" textAnchor="middle" fontFamily={SANS} fontSize="22" fill={PENCIL}>{dateLabel}</text>
       ) : null}
     </svg>
   );

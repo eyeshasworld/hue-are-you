@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Hex } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { PaintSwatch } from "@/components/color/PaintSwatch";
+import { PencilBox } from "@/components/sketch/PencilBox";
+import { PencilSpiral } from "@/components/sketch/PencilSpiral";
 import { describeColor } from "@/lib/utils/color";
 import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
@@ -18,47 +20,57 @@ const PAGES = ["drawn", "avoid", "palette"] as const;
 const DEFAULT_DRAWN: Hex = "#7f8c5a";
 const DEFAULT_AVOID: Hex = "#c9a03a";
 
+/** Colored-pencil browns for the cover board (the founder's pick). */
+const COVER = { light: "#b98656", dark: "#6f4724" };
+const PAGE_PAPER = "#fbf8f1";
+
 /**
- * The whole personal-identity experience as a top-bound sketchbook.
- * Closed on the desk, the cover flips up to open it, and each answer is a
- * page that flips up and over the spiral to reveal the next.
+ * The whole personal-identity experience as a drawn, top-bound sketchbook.
+ * Closed on the page, its cover flips up to open it, and each answer is a
+ * page that flips up and over the spiral to reveal the next. Every page fits
+ * the screen: nothing scrolls.
  */
 export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   const draft = useIdentityDraft();
   const [open, setOpen] = useState(startOpen);
   const [page, setPage] = useState(0);
   const headings = useRef<Array<HTMLHeadingElement | null>>([]);
-  const coverRef = useRef<HTMLButtonElement>(null);
 
   // After a flip lands, hand focus to the new page's question.
   useEffect(() => {
     if (!open) return;
-    const t = window.setTimeout(() => headings.current[page]?.focus({ preventScroll: true }), startOpen && page === 0 ? 0 : FLIP_MS);
+    const delay = startOpen && page === 0 ? 0 : FLIP_MS;
+    const t = window.setTimeout(() => headings.current[page]?.focus({ preventScroll: true }), delay);
     return () => window.clearTimeout(t);
   }, [open, page, startOpen]);
 
   const turnTo = (next: number) => setPage(Math.max(0, Math.min(PAGES.length - 1, next)));
 
   return (
-    <div className="book-stage flex min-h-dvh flex-1 items-start justify-center overflow-x-clip px-3 pt-6 pb-6 sm:px-6 sm:pt-8">
-      <div
-        className="book relative h-[calc(100dvh-3rem)] w-full max-w-[1120px] sm:h-[calc(100dvh-4rem)]"
-        data-open={open}
-      >
-        {/* The back board and page block, so the book has thickness. */}
-        <div aria-hidden="true" className="kraft absolute inset-0 translate-y-[10px] rounded-[6px] shadow-[0_30px_60px_-30px_rgb(50_40_30/0.55)]" />
-        <div aria-hidden="true" className="paper absolute inset-x-[3px] top-0 bottom-[-6px] rounded-[4px] shadow-[inset_0_-2px_0_rgb(0_0_0/0.06)]" />
+    <div className="book-stage flex h-dvh shrink-0 items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
+      <div className="book relative h-full w-full max-w-[1140px] lg:max-h-[880px]" data-open={open}>
+        {/* Drawn shadow, the back board and the edges of the page block, so the book has weight. */}
+        <div aria-hidden="true" className="absolute inset-0 translate-x-[10px] translate-y-[12px]">
+          <PencilBox shade={{ light: "#b9b0a2", dark: "#7d7468" }} outline={false} seed={41} radius={10} />
+        </div>
+        <div aria-hidden="true" className="absolute inset-0 translate-y-[9px]">
+          <PencilBox shade={COVER} paper={PAGE_PAPER} seed={23} radius={8} />
+        </div>
+        <div aria-hidden="true" className="absolute inset-x-[3px] top-0 bottom-0 translate-y-[4px]">
+          <PencilBox paper={PAGE_PAPER} seed={17} radius={5} />
+        </div>
 
-        {/* Pages: drawn last first, so earlier pages sit on top. */}
+        {/* Pages: the last page first, so earlier pages sit on top. */}
         {draft
           ? [...PAGES].reverse().map((name) => {
               const i = PAGES.indexOf(name);
+              const setHeading = (el: HTMLHeadingElement | null) => { headings.current[i] = el; };
               return (
                 <Leaf key={name} flipped={i < page} hidden={i > page + 1 || !open} active={open && i === page} z={10 + PAGES.length - i}>
-                  <PageFrame number={i + 1}>
+                  <PageFrame number={i + 1} seed={i * 7 + 3}>
                     {name === "drawn" && (
                       <ColorPage
-                        headingRef={(el) => { headings.current[i] = el; }}
+                        headingRef={setHeading}
                         question="what color are you most drawn to right now?"
                         note="Mix it until it feels right. It doesn't have to be your favourite forever."
                         whyQuestion="why this one?"
@@ -70,7 +82,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                     )}
                     {name === "avoid" && (
                       <ColorPage
-                        headingRef={(el) => { headings.current[i] = el; }}
+                        headingRef={setHeading}
                         question="and the color you're least drawn to?"
                         note="The one you'd skip, avoid, or just don't get along with at the moment."
                         whyQuestion="why not this one?"
@@ -86,7 +98,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                     )}
                     {name === "palette" && draft.drawnHex && draft.avoidHex && (
                       <PalettePage
-                        headingRef={(el) => { headings.current[i] = el; }}
+                        headingRef={setHeading}
                         draft={draft}
                         onEdit={() => turnTo(0)}
                         onStartOver={() => { clearDraft(); turnTo(0); }}
@@ -98,29 +110,25 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
             })
           : null}
 
-        {/* The cover. */}
-        <Leaf flipped={open} hidden={false} active={!open} z={50} back="kraft">
-          <button
-            ref={coverRef}
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label="Open the sketchbook"
-            className="kraft group absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-8 rounded-[6px] shadow-[inset_0_0_0_1px_rgb(70_50_30/0.25),inset_0_-30px_60px_-40px_rgb(60_40_20/0.5)] focus-visible:outline-none"
-          >
-            <span className="paper flex -rotate-1 flex-col items-center gap-5 rounded-[2px] px-10 py-9 shadow-[0_1px_2px_rgb(50_40_30/0.25),0_10px_24px_-14px_rgb(50_40_30/0.45)] transition-transform duration-200 ease-[var(--ease-out)] group-hover:-rotate-[1.5deg] group-hover:scale-[1.015] group-focus-visible:outline-2 group-focus-visible:outline-offset-8 group-focus-visible:outline-ink sm:px-16 sm:py-12">
-              <span className="flex gap-1.5" aria-hidden="true">
-                {(["#7f8c5a", "#e5b3a8", "#2e4a8c", "#c97b4a", "#e2cf8a"] as Hex[]).map((hex, i) => (
-                  <PaintSwatch key={hex} hex={hex} shape="dab" decorative className="w-7 sm:w-9" style={{ rotate: `${(i % 2 ? 1 : -1) * (4 + i * 2)}deg` }} />
-                ))}
-              </span>
-              <span className="font-display text-[clamp(3.5rem,11vw,7.5rem)] text-ink">hue are you?</span>
-              <span className="font-display text-2xl text-ink-soft">more than a favorite color</span>
-            </span>
-            <span className="text-sm text-[#3d2e1f]/80">Click to open</span>
-          </button>
+        {/* The cover: the title, and a button to open it. */}
+        <Leaf flipped={open} hidden={false} active={!open} z={50} back="cover">
+          <div className="absolute inset-0" onClick={() => setOpen(true)}>
+            <PencilBox shade={COVER} paper={PAGE_PAPER} seed={5} radius={8} />
+            <div className="relative flex h-full flex-col items-center justify-center gap-10 px-6">
+              <div className="relative -rotate-1 px-8 py-7 sm:px-16 sm:py-12">
+                <PencilBox paper={PAGE_PAPER} seed={12} radius={3} />
+                <h1 className="relative font-display text-[clamp(3.5rem,11vw,8rem)]">hue are you?</h1>
+              </div>
+              <Button size="lg" className="min-w-40 text-lg" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+                Open
+              </Button>
+            </div>
+          </div>
         </Leaf>
 
-        <SpiralBinding />
+        <div className="pointer-events-none absolute inset-x-5 -top-[18px] z-[90] h-9 sm:inset-x-10">
+          <PencilSpiral className="h-full w-full overflow-visible" />
+        </div>
       </div>
     </div>
   );
@@ -128,8 +136,8 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
 
 /* ------------------------------------------------------------------ */
 
-function Leaf({ flipped, hidden, active, z, back = "paper", children }: {
-  flipped: boolean; hidden: boolean; active: boolean; z: number; back?: "paper" | "kraft"; children: ReactNode;
+function Leaf({ flipped, hidden, active, z, back = "page", children }: {
+  flipped: boolean; hidden: boolean; active: boolean; z: number; back?: "page" | "cover"; children: ReactNode;
 }) {
   return (
     <div
@@ -142,37 +150,26 @@ function Leaf({ flipped, hidden, active, z, back = "paper", children }: {
     >
       <div className="leaf-front">{children}</div>
       {/* The back of the sheet, seen for a moment as it turns. */}
-      <div className={cn("leaf-back rounded-[4px]", back === "kraft" ? "kraft brightness-110" : "paper brightness-[0.97]")} aria-hidden="true" />
-    </div>
-  );
-}
-
-function PageFrame({ number, children }: { number: number; children: ReactNode }) {
-  return (
-    <div className="paper absolute inset-0 rounded-[4px] shadow-[0_1px_0_rgb(0_0_0/0.05)]">
-      {/* Content scrolls below the strip of paper the spiral is punched through. */}
-      <div className="absolute inset-x-0 top-8 bottom-0 overflow-y-auto overscroll-contain">
-        <div className="flex min-h-full flex-col px-5 pt-8 pb-8 sm:px-12 sm:pt-10 lg:px-16">
-          {children}
-          <p className="mt-auto pt-8 text-right text-xs text-ink-soft tabular-nums" aria-hidden="true">{number}</p>
-        </div>
+      <div className="leaf-back" aria-hidden="true">
+        {back === "cover" ? (
+          <PencilBox shade={{ light: "#d8bf9c", dark: "#a98257" }} paper={PAGE_PAPER} seed={77} radius={8} />
+        ) : (
+          <PencilBox paper="#f6f2e9" seed={88} radius={5} />
+        )}
       </div>
     </div>
   );
 }
 
-/** The wire spiral along the top edge. */
-function SpiralBinding() {
+function PageFrame({ number, seed, children }: { number: number; seed: number; children: ReactNode }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 -top-3 z-[90] flex justify-between sm:inset-x-10">
-      {Array.from({ length: 22 }, (_, i) => (
-        <span key={i} className={cn("relative block h-7 w-2.5", i > 13 && "hidden sm:block", i > 17 && "sm:hidden lg:block")}>
-          {/* punched hole */}
-          <span className="absolute bottom-0.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#3a332b]/70" />
-          {/* wire loop */}
-          <span className="absolute inset-x-0 top-0 bottom-1.5 rounded-full border-[2.5px] border-[#5d5852] bg-gradient-to-r from-[#8d8780]/0 via-[#cfc9c0]/40 to-transparent shadow-[0_1px_1px_rgb(0_0_0/0.3)]" />
-        </span>
-      ))}
+    <div className="absolute inset-0">
+      <PencilBox paper={PAGE_PAPER} seed={seed} radius={5} />
+      {/* Content sits below the strip the spiral is punched through, and fits the page. */}
+      <div className="absolute inset-x-0 top-6 bottom-0 overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-10 sm:pt-8 lg:px-14">
+        {children}
+      </div>
+      <p className="absolute right-4 bottom-2 text-xs text-ink-soft tabular-nums sm:right-6" aria-hidden="true">{number}</p>
     </div>
   );
 }
@@ -200,7 +197,7 @@ interface ColorPageProps {
   onNext: (hex: Hex, why: string) => void;
 }
 
-/** One page: pick and mix a color, then say why, side by side. */
+/** One page: pick and mix a color, and say why, side by side. */
 function ColorPage({ headingRef, question, note, whyQuestion, initialHex, initialWhy, nextLabel, onBack, onNext }: ColorPageProps) {
   const [hex, setHex] = useState<Hex>(initialHex);
   const [why, setWhy] = useState(initialWhy);
@@ -229,39 +226,42 @@ function ColorPage({ headingRef, question, note, whyQuestion, initialHex, initia
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
-      {/* Left: the color */}
-      <section className="flex flex-col gap-6" aria-labelledby={`${areaId}-q`}>
-        <div className="flex flex-col gap-3">
-          <h1 id={`${areaId}-q`} ref={headingRef} tabIndex={-1} className="font-display text-[2.6rem] outline-none sm:text-5xl">{question}</h1>
-          <p className="max-w-md leading-relaxed text-ink-soft">{note}</p>
+    <div className="flex h-full min-h-0 flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-14">
+      {/* The color */}
+      <section className="flex flex-1 flex-col gap-3 short:gap-2 sm:gap-4 lg:h-full lg:min-h-0" aria-labelledby={`${areaId}-q`}>
+        <div className="flex shrink-0 flex-col gap-2">
+          <h1 id={`${areaId}-q`} ref={headingRef} tabIndex={-1} className="font-display text-[2rem] outline-none short:text-[1.6rem] sm:text-[2.75rem] lg:text-5xl">{question}</h1>
+          <p className="hidden max-w-md text-sm leading-relaxed text-ink-soft sm:block">{note}</p>
         </div>
-        <div className="flex flex-col items-center gap-2">
-          <PaintSwatch hex={hex} className="w-full max-w-[300px] sm:max-w-[400px] lg:max-w-[340px]" />
-          <p className="text-sm text-ink-soft" aria-live="polite">
-            <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span>, {describeColor(hex)}
-          </p>
+        {/* The paint takes whatever height is left on the page (absolutely placed so it never forces a scroll). */}
+        <div className="relative min-h-[56px] flex-1">
+          <PaintSwatch hex={hex} className="absolute inset-0 m-auto h-full max-h-[300px] w-full" />
         </div>
-        <ColorMixer value={hex} onChange={setHex} />
+        <p className="-mt-1 shrink-0 text-center text-sm text-ink-soft short:hidden" aria-live="polite">
+          <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span>, {describeColor(hex)}
+        </p>
+        <div className="shrink-0">
+          <ColorMixer value={hex} onChange={setHex} />
+        </div>
       </section>
 
-      {/* Right: the why */}
-      <section className="flex flex-col gap-5 lg:border-l lg:border-line lg:pl-14" aria-labelledby={`${areaId}-why`}>
-        <h2 id={`${areaId}-why`} className="font-display text-4xl sm:text-5xl">{whyQuestion}</h2>
-        <p className="max-w-md leading-relaxed text-ink-soft">Whatever comes to mind. A memory, a place, a feeling. A sentence is plenty.</p>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Ways to start">
+      {/* The why */}
+      <section className="flex shrink-0 flex-col gap-3 lg:h-full lg:justify-center lg:gap-4 lg:border-l lg:border-dashed lg:border-ink/20 lg:pl-14" aria-labelledby={`${areaId}-why`}>
+        <h2 id={`${areaId}-why`} className="font-display text-[2rem] short:text-[1.6rem] sm:text-[2.75rem] lg:text-5xl">{whyQuestion}</h2>
+        <p className="hidden max-w-md text-sm leading-relaxed text-ink-soft lg:block">Whatever comes to mind. A memory, a place, a feeling. A sentence is plenty.</p>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0" role="group" aria-label="Ways to start">
           {PROMPTS.map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => addPrompt(p)}
-              className="rounded-full border border-line px-3.5 py-1.5 text-sm text-ink-soft transition-[color,border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-ink/50 hover:text-ink active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="shrink-0 rounded-full border border-dashed border-ink/35 px-3 py-1 text-sm text-ink-soft transition-[color,border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-solid hover:border-ink/60 hover:text-ink active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {p.trim()}{p.endsWith(" ") ? "…" : ""}
             </button>
           ))}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1">
           <label htmlFor={areaId} className="sr-only">{whyQuestion}</label>
           <textarea
             id={areaId}
@@ -269,21 +269,21 @@ function ColorPage({ headingRef, question, note, whyQuestion, initialHex, initia
             value={why}
             maxLength={600}
             onChange={(e) => { setWhy(e.target.value); setError(null); }}
-            rows={7}
             placeholder="It reminds me of…"
             aria-invalid={error ? true : undefined}
             aria-describedby={`${areaId}-msg`}
             className={cn(
-              "w-full resize-none border-0 bg-transparent px-1 text-lg leading-[2.25rem] text-ink outline-none placeholder:text-ink-soft/60",
+              // Ruled like a notebook page: three lines on a phone, six on a big screen.
+              "h-[6.75rem] short:h-[4.5rem] w-full resize-none border-0 bg-transparent px-1 text-lg leading-[2.25rem] text-ink outline-none placeholder:text-ink-soft/60 lg:h-[13.5rem]",
               "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(2.25rem-1px),var(--line)_calc(2.25rem-1px),var(--line)_2.25rem)]",
               "focus-visible:bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(2.25rem-1px),rgb(47_43_39/0.35)_calc(2.25rem-1px),rgb(47_43_39/0.35)_2.25rem)]",
             )}
           />
-          <p id={`${areaId}-msg`} className={cn("text-sm", error ? "text-[#a33a2a]" : "text-ink-soft tabular-nums")}>
+          <p id={`${areaId}-msg`} className={cn("text-xs", error ? "text-[#a33a2a]" : "text-ink-soft tabular-nums short:sr-only")}>
             {error ?? `${why.length} / 600`}
           </p>
         </div>
-        <div className="flex items-center gap-6 pt-2">
+        <div className="flex items-center gap-5">
           <Button size="lg" onClick={next}>{nextLabel}</Button>
           {onBack ? <Button variant="quiet" onClick={onBack}>Previous page</Button> : null}
         </div>
@@ -332,28 +332,27 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
   }
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-2">
-        <h1 ref={headingRef} tabIndex={-1} className="font-display text-5xl outline-none sm:text-6xl">your palette.</h1>
+    <div className="flex h-full min-h-0 flex-col gap-4 sm:gap-6">
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2.5rem] outline-none sm:text-6xl">your palette.</h1>
         <p className="text-sm text-ink-soft">{dateLabel}</p>
       </div>
 
-      <div className="grid gap-12 md:grid-cols-2 md:gap-16">
+      <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 md:grid-cols-2 md:grid-rows-1 md:gap-14">
         <PaletteEntry hex={drawn} label="drawn to" why={draft.drawnWhy} tilt="-2deg" />
         <PaletteEntry hex={avoid} label="not for me" why={draft.avoidWhy} tilt="1.5deg" />
       </div>
 
-      <div className="flex flex-col gap-4 border-t border-line pt-8">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-2 border-t border-dashed border-ink/25 pt-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Button size="lg" onClick={save}>Save as image</Button>
           <Button size="lg" variant="secondary" onClick={share}>Share link</Button>
+          <span className="flex gap-5 pl-1 text-sm sm:ml-auto">
+            <Button variant="quiet" onClick={onEdit}>Change my answers</Button>
+            <Button variant="quiet" onClick={onStartOver}>Start over</Button>
+          </span>
         </div>
-        <p className="min-h-6 text-sm text-ink-soft" role="status">{status}</p>
-        <div className="flex flex-wrap gap-6 text-sm">
-          <Button variant="quiet" onClick={onEdit}>Change my answers</Button>
-          <Button variant="quiet" onClick={onStartOver}>Start over</Button>
-        </div>
-        <p className="text-sm text-ink-soft">This is a prototype. Your answers stay in this browser.</p>
+        <p className="min-h-5 text-sm text-ink-soft" role="status">{status}</p>
       </div>
 
       {/* The downloadable card, drawn off-screen. */}
@@ -365,18 +364,20 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
 }
 
 function PaletteEntry({ hex, label, why, tilt }: { hex: Hex; label: string; why: string; tilt: string }) {
+  const hand = handwrittenClass(why) === "font-display";
   return (
-    <figure className="flex flex-col gap-5">
-      <PaintSwatch hex={hex} className="w-full max-w-[460px]" style={{ rotate: tilt }} />
-      <figcaption className="flex flex-col gap-3">
-        <div className="flex items-baseline gap-3">
-          <span className="font-display text-4xl">{label}</span>
-          <span className="text-sm text-ink-soft"><span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span>, {describeColor(hex)}</span>
-        </div>
-        <blockquote className={cn("max-w-md text-2xl leading-snug text-ink", handwrittenClass(why), handwrittenClass(why) === "font-display" && "text-3xl leading-[1.15]")}>
+    <figure className="flex min-h-0 flex-row gap-4 md:flex-col md:justify-center md:gap-5">
+      <div className="flex min-h-0 w-2/5 shrink-0 items-center justify-center md:h-[min(42vh,340px)] md:w-full md:shrink">
+        <PaintSwatch hex={hex} className="h-auto max-h-full w-full md:h-full md:w-auto md:max-w-full" style={{ rotate: tilt }} />
+      </div>
+      <figcaption className="flex min-w-0 flex-col justify-center gap-1.5 md:gap-2">
+        <span className="font-display text-3xl sm:text-4xl">{label}</span>
+        <span className="text-sm text-ink-soft"><span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span>, {describeColor(hex)}</span>
+        <blockquote className={cn("line-clamp-4 max-w-md text-ink md:line-clamp-3", hand ? "font-display text-2xl leading-[1.15] sm:text-3xl" : "text-base leading-snug sm:text-lg")}>
           {why}
         </blockquote>
       </figcaption>
     </figure>
   );
 }
+

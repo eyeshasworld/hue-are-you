@@ -12,5 +12,5 @@ export function fitsDisplayFont(text: string): boolean {
 
 /** Tailwind class for text that should look handwritten when the font allows. */
 export function handwrittenClass(text: string): string {
-  return fitsDisplayFont(text) ? "font-display" : "font-sans italic";
+  return fitsDisplayFont(text) ? "font-display" : "font-sans";
 }
