@@ -4,8 +4,7 @@ const GRAPHITE = "#3a3530";
 
 /**
  * A page corner lifted and folded back, drawn in pencil like the rest of the
- * book: the sheet underneath is shaded with hatching, and the folded flap has
- * a wobbly two-pass outline. Drawn for the lower-right corner; `flip` mirrors it
+ * book: just the folded flap, with a wobbly two-pass outline. Drawn for the lower-right corner; `flip` mirrors it
  * for the lower-left. Fills its box, so CSS can grow it.
  */
 export function PencilCurl({ flip = false, className }: { flip?: boolean; className?: string }) {
@@ -26,18 +25,8 @@ export function PencilCurl({ flip = false, className }: { flip?: boolean; classN
           <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="11" result="warp" />
           <feDisplacementMap in="SourceGraphic" in2="warp" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
         </filter>
-        <clipPath id={`under-${id}`}>
-          <path d="M40 0 L40 40 L0 40 Z" />
-        </clipPath>
       </defs>
       <g filter={`url(#curl-${id})`}>
-        {/* The page underneath, in the shadow of the lifted corner. */}
-        <path d="M40 0 L40 40 L0 40 Z" fill="#ebe4d4" />
-        <g clipPath={`url(#under-${id})`} stroke={GRAPHITE} strokeWidth="0.7" opacity="0.32" vectorEffect="non-scaling-stroke" strokeLinecap="round">
-          {[6, 12, 18, 24, 30, 36, 42, 48].map((d) => (
-            <path key={d} d={`M${d + 4} 40.5 L${d + 22} 22.5`} />
-          ))}
-        </g>
         {/* The folded flap: the back of this page. */}
         <path d={flap} fill="#f6f2e9" />
         {/* A little hatching where the flap rolls over. */}

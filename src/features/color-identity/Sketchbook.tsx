@@ -20,7 +20,7 @@ import { downloadCard, sharePath } from "./download-card";
 import { clearDraft, updateDraft, useIdentityDraft, type IdentityDraft } from "./draft-store";
 import { identityKey, validateIdentity, type ColorIdentity } from "@/lib/ai/identity";
 
-const FLIP_MS = 950;
+const FLIP_MS = 1100;
 const PAGES = ["drawn", "avoid", "palette"] as const;
 
 const DEFAULT_DRAWN: Hex = "#7f8c5a";
@@ -74,7 +74,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   };
 
   return (
-    <div className="book-stage flex h-dvh shrink-0 flex-col items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
+    <div className="book-stage relative flex h-dvh shrink-0 flex-col items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
       <div className="book relative min-h-0 w-full max-w-[1140px] flex-1 lg:max-h-[880px]" data-open={open} data-shift={onPalette}>
         {/* Drawn shadow, the back board and the edges of the page block, so the book has weight. */}
         <div aria-hidden="true" className="absolute inset-0 translate-x-[10px] translate-y-[12px]">
@@ -111,6 +111,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                         initialName={draft.drawnName}
                         initialWhy={draft.drawnWhy}
                         nextLabel="Next color"
+                        hint
                         onNext={(hex, name, why) => { updateDraft({ drawnHex: hex, drawnName: name, drawnWhy: why }); turnTo(1); }}
                       />
                     )}
@@ -133,7 +134,6 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                     {name === "palette" && draft.drawnHex && draft.avoidHex && (
                       <PalettePage
                         headingRef={setHeading}
-                        draft={draft}
                         onBack={() => turnTo(1)}
                       />
                     )}
@@ -164,11 +164,11 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
           </div>
         </Leaf>
 
-        <div className="pointer-events-none absolute inset-x-2 -top-[26px] z-[90] h-[52px] sm:inset-x-3">
+        <div className="spiral-wire pointer-events-none absolute inset-x-2 -top-[26px] z-[90] h-[52px] sm:inset-x-3">
           <PencilSpiral className="h-full w-full overflow-visible" />
         </div>
 
-        {/* The paint palette slides in from the left once the last page is open, holding the two paints. */}
+        {/* The paint palette slides in to the book's lower-right corner once the last page is open, holding the two paints. */}
         {draft?.drawnHex && draft.avoidHex ? (
           <div className="paint-palette" data-shown={onPalette} inert={!onPalette}>
             <PaintPalette
@@ -185,7 +185,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
       </div>
       {draft?.drawnHex && draft.avoidHex ? (
         <>
-          <PaletteActions
+          <PaletteExtras
             shown={onPalette}
             draft={draft}
             onStartOver={() => { clearDraft(); setBrushPaint(null); clearDoodles(); turnTo(0); }}
@@ -263,6 +263,8 @@ interface ColorPageProps {
   initialName: string;
   initialWhy: string;
   nextLabel: string;
+  /** Show the little note that says how to turn the page. */
+  hint?: boolean;
   onBack?: () => void;
   onNext: (hex: Hex, name: string, why: string) => void;
 }
@@ -279,7 +281,7 @@ const REMINDERS = {
  * The page never scrolls: the paint and the writing space share whatever
  * height is left once the fixed parts are placed.
  */
-function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName, initialWhy, nextLabel, onBack, onNext }: ColorPageProps) {
+function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName, initialWhy, nextLabel, onBack, onNext, hint }: ColorPageProps) {
   const [hex, setHexState] = useState<Hex>(initialHex);
   // Picking a paint dips the cursor's brush in it.
   const setHex = (next: Hex) => { setHexState(next); setBrushPaint(next); };
@@ -314,7 +316,7 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
 
   return (
     // Big screens: one grid with one spacing (--g) between the controls, the ring (in the middle) and the note, the whole set centered on the page.
-    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[minmax(210px,240px)_min(46vh,360px,28vw)_minmax(260px,420px)] lg:grid-rows-[minmax(0,1fr)_auto_auto_minmax(0,1fr)] lg:justify-center lg:gap-x-[var(--g)] lg:gap-y-0 lg:[--g:clamp(1.75rem,4vw,4rem)]">
+    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[minmax(210px,240px)_min(46vh,360px,28vw)_minmax(260px,420px)] lg:grid-rows-[minmax(0,0.55fr)_auto_auto_minmax(0,1.45fr)] lg:justify-center lg:gap-x-[var(--g)] lg:gap-y-0 lg:[--g:clamp(1.75rem,4vw,4rem)]">
       <h1 id={`${id}-q`} ref={headingRef} tabIndex={-1} className={cn(heading, "shrink-0 lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:mb-[calc(var(--g)*0.8)]")}>{question}</h1>
 
       {/* The paint ring, with the person's own paint pooled in the middle. Takes whatever height is left. */}
@@ -377,6 +379,7 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
       {/* Turn the page from its corners. */}
       {onBack ? <PageCorner side="back" label="Previous page" onClick={onBack} /> : null}
       <PageCorner side="next" label={nextLabel} onClick={next} />
+      {hint ? <TurnHint /> : null}
 
       <GentleNote open={error !== null} title={error ? REMINDERS[error.field].title : ""} onClose={closeReminder}>
         {error ? REMINDERS[error.field].body : ""}
@@ -398,7 +401,6 @@ function PageCorner({ side, label, onClick }: { side: "back" | "next"; label: st
       type="button"
       onClick={onClick}
       aria-label={label}
-      title={label}
       className={cn(
         "page-corner group/corner absolute bottom-0 z-[4] h-12 w-12 outline-none",
         side === "next" ? "right-0" : "left-0",
@@ -407,6 +409,25 @@ function PageCorner({ side, label, onClick }: { side: "back" | "next"; label: st
     >
       <PencilCurl flip={side === "back"} className="page-curl" />
     </button>
+  );
+}
+
+/**
+ * On the first page: a little handwritten note by the lower-right corner, with
+ * a pencil arrow that bobs toward it, saying how to turn the page.
+ */
+function TurnHint() {
+  return (
+    <p aria-hidden="true" className="turn-hint pointer-events-none absolute right-12 bottom-2.5 z-[3] flex items-end gap-1 font-display text-[1.05rem] leading-none text-ink-soft sm:right-14 sm:bottom-3 sm:text-[1.45rem]">
+      <span className="turn-hint-text">
+        <span className="hover-only">hover here &amp; click to turn!</span>
+        <span className="touch-only">tap the corner to turn!</span>
+      </span>
+      <svg viewBox="0 0 40 30" className="turn-hint-arrow h-[1.6em] w-[2.1em] overflow-visible" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path pathLength="1" d="M3 6 C14 2 26 6 30 16 C32 21 33 24 35 27" />
+        <path pathLength="1" d="M29.5 23.5 L35 27.5 L36.8 21" />
+      </svg>
+    </p>
   );
 }
 
@@ -452,24 +473,40 @@ function NoteDialog({ open, title, children, onClose, action = "Okay", aside }: 
 
 /* ------------------------------------------------------------------ */
 
-function PalettePage({ headingRef, draft, onBack }: {
+function PalettePage({ headingRef, onBack }: {
   headingRef: (el: HTMLHeadingElement | null) => void;
-  draft: IdentityDraft;
   onBack: () => void;
 }) {
-  const identity = useColorIdentity(draft);
   return (
-    // A clear page: the title and the color identity up top, the rest left blank to doodle on.
-    <div className="pointer-events-none flex h-full min-h-0 flex-col items-end text-right">
-      <div className="pointer-events-auto flex max-w-[min(100%,26rem)] flex-col items-end gap-1">
-        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2rem] leading-[1] outline-none sm:text-5xl">your palette.</h1>
-        <p className="text-xs text-ink-soft">{paletteDate(draft)}</p>
-        <IdentityReading state={identity} />
-      </div>
+    // A clear page to doodle on: everything else sits beside the book.
+    <div className="pointer-events-none h-full">
+      <h1 ref={headingRef} tabIndex={-1} className="sr-only">your palette: a blank page to doodle on</h1>
       <div className="pointer-events-auto">
         <PageCorner side="back" label="Previous page" onClick={onBack} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Everything for the last page that isn't the page itself: the title and the
+ * color identity (beside the book on big screens, under it on phones) and the
+ * buttons under the book.
+ */
+function PaletteExtras({ shown, draft, onStartOver }: { shown: boolean; draft: IdentityDraft; onStartOver: () => void }) {
+  const identity = useColorIdentity(draft);
+  const about = (align: "start" | "center") => (
+    <div className={cn("flex min-w-0 flex-col gap-1", align === "center" ? "items-center text-center" : "items-start text-left")}>
+      <p className="font-display text-[1.9rem] leading-[1] lg:text-[2.6rem]">your palette.</p>
+      <p className="text-xs text-ink-soft">{paletteDate(draft)}</p>
+      <IdentityReading state={identity} align={align} />
+    </div>
+  );
+  return (
+    <>
+      <aside className="palette-side max-lg:hidden" data-shown={shown} inert={!shown}>{about("start")}</aside>
+      <PaletteActions shown={shown} draft={draft} onStartOver={onStartOver} info={<div className="pb-3 lg:hidden">{about("center")}</div>} />
+    </>
   );
 }
 
@@ -508,20 +545,21 @@ function useColorIdentity(draft: IdentityDraft): IdentityState {
 }
 
 /** The color identity in brief: its title and mood words, with the full reading a press away. */
-function IdentityReading({ state }: { state: IdentityState }) {
+function IdentityReading({ state, align = "start" }: { state: IdentityState; align?: "start" | "center" }) {
   const [open, setOpen] = useState(false);
+  const titleId = useId();
   return (
-    <section aria-labelledby="identity-title" aria-busy={state.status === "loading"} className="mt-3 flex min-w-0 flex-col items-end gap-1.5 [overflow-wrap:anywhere] sm:mt-5">
+    <section aria-labelledby={titleId} aria-busy={state.status === "loading"} className={cn("mt-2 flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere] lg:mt-6 lg:gap-1.5", align === "center" ? "items-center" : "items-start")}>
       <p className="text-xs tracking-wide text-ink-soft">your color identity</p>
       {state.status === "ready" ? (
         <>
-          <h2 id="identity-title" className={cn("text-ink", handwrittenClass(state.identity.title) === "font-display" ? "font-display text-[1.6rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold")}>
+          <h2 id={titleId} className={cn("text-ink", handwrittenClass(state.identity.title) === "font-display" ? "font-display text-[1.6rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold")}>
             {state.identity.title}
           </h2>
-          <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-sm text-ink-soft" aria-label="Mood words">
+          <ul className={cn("flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-soft", align === "center" ? "justify-center" : "justify-start")} aria-label="Mood words">
             {state.identity.moodWords.map((w) => <li key={w}>{w}</li>)}
           </ul>
-          <Button size="sm" className="mt-1" onClick={() => setOpen(true)}>read it</Button>
+          <Button size="sm" className="mt-1.5" onClick={() => setOpen(true)}>read it</Button>
           <NoteDialog open={open} title={state.identity.title} onClose={() => setOpen(false)}>
             <p className="leading-relaxed">{state.identity.interpretation}</p>
             <p className="text-sm leading-relaxed text-ink-soft">{state.identity.observation}</p>
@@ -532,9 +570,9 @@ function IdentityReading({ state }: { state: IdentityState }) {
           </NoteDialog>
         </>
       ) : state.status === "loading" ? (
-        <h2 id="identity-title" className="font-display text-[1.8rem] leading-[1] text-ink-soft/70 sm:text-[2.2rem]">mixing...</h2>
+        <h2 id={titleId} className="font-display text-[1.8rem] leading-[1] text-ink-soft/70 sm:text-[2.2rem]">mixing...</h2>
       ) : (
-        <h2 id="identity-title" className="max-w-[18rem] text-sm text-ink-soft">Your color identity couldn&apos;t be made just now. Your palette is still here.</h2>
+        <h2 id={titleId} className="max-w-[18rem] text-sm text-ink-soft">Your color identity couldn&apos;t be made just now. Your palette is still here.</h2>
       )}
     </section>
   );
@@ -564,7 +602,7 @@ function paletteDate(draft: IdentityDraft) {
 }
 
 /** Save and share sit on the desk under the open book, once the palette page is showing. */
-function PaletteActions({ shown, draft, onStartOver }: { shown: boolean; draft: IdentityDraft; onStartOver: () => void }) {
+function PaletteActions({ shown, draft, onStartOver, info }: { shown: boolean; draft: IdentityDraft; onStartOver: () => void; info?: ReactNode }) {
   const inked = useDoodleInked();
   const cardRef = useRef<SVGSVGElement>(null);
   const [status, setStatus] = useState("");
@@ -606,12 +644,13 @@ function PaletteActions({ shown, draft, onStartOver }: { shown: boolean; draft: 
 
   return (
     <div
-      className="grid w-full max-w-[1140px] shrink-0 transition-[grid-template-rows,opacity] duration-700 ease-[var(--ease-in-out)]"
+      className="palette-actions grid w-full max-w-[1140px] shrink-0 transition-[grid-template-rows,opacity] duration-700 ease-[var(--ease-in-out)]"
       style={{ gridTemplateRows: shown ? "1fr" : "0fr", opacity: shown ? 1 : 0, transitionDelay: shown ? "500ms" : "0ms" }}
       inert={!shown}
     >
       <div className="min-h-0 overflow-hidden">
         <div className="relative flex flex-col items-center pt-4 pb-1 sm:pt-5">
+          {info}
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-4">
             <Button size="sm" onClick={clearDoodles} disabled={!inked}>Clear doodle</Button>
             <Button size="sm" onClick={saveDrawing} disabled={!inked}>Save doodle</Button>

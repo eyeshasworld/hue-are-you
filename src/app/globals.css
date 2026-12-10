@@ -15,7 +15,7 @@
   --kraft: #b48d64;        /* sketchbook cover board */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.24 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --fibres: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.6' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.17 0 0 0 0 0.08 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-  --flip-ms: 950ms;
+  --flip-ms: 1100ms;
   --ease-turn: cubic-bezier(0.45, 0.05, 0.25, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -147,8 +147,8 @@ textarea {
 
 /* ---------- The sketchbook ---------- */
 .book-stage {
-  perspective: 2600px;
-  perspective-origin: 50% 0%;
+  perspective: 1700px;
+  perspective-origin: 50% 65%;
 }
 .book {
   transform-style: preserve-3d;
@@ -166,28 +166,63 @@ textarea {
   transition-delay: 350ms;
 }
 
-/* On the last page the book eases a little to the right, making room for the paint palette. */
+/* On the last page the book eases over to the right, leaving room on its left
+   for the title and color identity (big screens), and the paint palette rests
+   on its lower-right corner. */
 .book[data-open="true"][data-shift="true"] {
-  transform: scale(0.94);
-  translate: min(4vw, 40px) 0;
+  transform: scale(0.97);
   transition-delay: 500ms;
 }
 @media (min-width: 1024px) {
   .book[data-open="true"][data-shift="true"] {
-    transform: scale(0.9);
-    translate: min(9vw, 130px) 0;
+    --s: 0.7;
+    transform: scale(var(--s));
+    /* Enough room on the left for a ~300px column, never past the right edge. */
+    translate: max(0px, calc(320px - (100vw - min(100vw - 64px, 1140px) * var(--s)) / 2)) 0;
   }
 }
+@media (min-width: 1280px) {
+  .book[data-open="true"][data-shift="true"] { --s: 0.78; }
+}
+/* The buttons stay centered under the book. */
+@media (min-width: 1024px) {
+  .palette-actions {
+    --s: 0.7;
+    translate: max(0px, calc(320px - (100vw - min(100vw - 64px, 1140px) * var(--s)) / 2)) 0;
+  }
+}
+@media (min-width: 1280px) {
+  .palette-actions { --s: 0.78; }
+}
 
-/* The paint palette lies across the left edge of the book, and slides in from the left. */
+.palette-side {
+  position: absolute;
+  left: 2rem;
+  top: 50%;
+  width: 280px;
+  transform: translateY(-50%);
+  opacity: 0;
+  translate: -16px 0;
+  transition: opacity 500ms var(--ease-out), translate 500ms var(--ease-out);
+}
+.palette-side[data-shown="true"] {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 1300ms;
+}
+@media (min-width: 1600px) {
+  .palette-side { left: max(2rem, calc((100vw - 1140px * 0.78) / 2 - 340px)); }
+}
+
+/* The paint palette rests on the book's lower-right corner, sliding in from the right. */
 .paint-palette {
   position: absolute;
   z-index: 95;
-  left: 0;
-  bottom: 9%;
-  width: clamp(150px, 42vw, 230px);
-  --slide: -110vw;
-  transform: translateX(var(--slide)) translate(-38%, 0) rotate(-6deg) translateZ(4px);
+  right: 0;
+  bottom: 0;
+  width: clamp(130px, 34vw, 200px);
+  --slide: 110vw;
+  transform: translateX(var(--slide)) translate(8%, 6%) rotate(-7deg) translateZ(4px);
   transition: transform 900ms var(--ease-out);
 }
 .paint-palette[data-shown="true"] {
@@ -196,10 +231,8 @@ textarea {
 }
 @media (min-width: 1024px) {
   .paint-palette {
-    bottom: auto;
-    top: 50%;
-    width: clamp(240px, 26vw, 340px);
-    transform: translateX(var(--slide)) translate(-72%, -46%) rotate(-8deg) translateZ(4px);
+    width: clamp(260px, 26vw, 360px);
+    transform: translateX(var(--slide)) translate(16%, 14%) rotate(-7deg) translateZ(4px);
   }
 }
 
@@ -228,22 +261,67 @@ textarea {
   visibility: hidden;
   transition: transform var(--flip-ms) var(--ease-in-out), visibility 0s linear var(--flip-ms);
 }
-/* A page turn picked up by its corner: the corner lifts first, the sheet
-   follows with a slight twist, then it settles flat as it goes over the spiral.
-   Pencil hatching sweeps across the sheet as it lifts, in place of a soft shadow. */
-.leaf[data-turn="right"][data-flipped="true"] { animation: turn-over-right var(--flip-ms) var(--ease-turn) both; }
-.leaf[data-turn="left"][data-flipped="false"] { animation: turn-back-left var(--flip-ms) var(--ease-turn) both; }
+/* A page turn picked up by its corner. One continuous, eased motion (sampled
+   into keyframes so the speed never jumps): the sheet pivots on the spiral
+   wire, leaning a little toward the corner that was picked up, while the
+   corner itself curls up as it goes. */
+/* The wire sits just in front of the pages, so a turning page goes through the coils, not over them. */
+.spiral-wire { transform: translateZ(3px); }
+.leaf[data-turn="right"][data-flipped="true"] { animation: turn-over-right var(--flip-ms) linear both; }
+.leaf[data-turn="left"][data-flipped="false"] { animation: turn-back-left var(--flip-ms) linear both; }
 @keyframes turn-over-right {
-  0%   { transform: rotateX(0deg) rotateZ(0deg); }
-  18%  { transform: rotateX(14deg) rotateZ(-3.5deg); }
-  55%  { transform: rotateX(96deg) rotateZ(-2.5deg); }
-  100% { transform: rotateX(178deg) rotateZ(0deg); }
+  0.00% { transform: rotateX(0.00deg) rotateZ(-0.00deg); }
+  4.17% { transform: rotateX(0.76deg) rotateZ(-0.04deg); }
+  8.33% { transform: rotateX(3.03deg) rotateZ(-0.17deg); }
+  12.50% { transform: rotateX(6.77deg) rotateZ(-0.38deg); }
+  16.67% { transform: rotateX(11.92deg) rotateZ(-0.65deg); }
+  20.83% { transform: rotateX(18.39deg) rotateZ(-0.98deg); }
+  25.00% { transform: rotateX(26.07deg) rotateZ(-1.34deg); }
+  29.17% { transform: rotateX(34.82deg) rotateZ(-1.70deg); }
+  33.33% { transform: rotateX(44.50deg) rotateZ(-2.04deg); }
+  37.50% { transform: rotateX(54.94deg) rotateZ(-2.31deg); }
+  41.67% { transform: rotateX(65.97deg) rotateZ(-2.50deg); }
+  45.83% { transform: rotateX(77.38deg) rotateZ(-2.59deg); }
+  50.00% { transform: rotateX(89.00deg) rotateZ(-2.56deg); }
+  54.17% { transform: rotateX(100.62deg) rotateZ(-2.42deg); }
+  58.33% { transform: rotateX(112.03deg) rotateZ(-2.20deg); }
+  62.50% { transform: rotateX(123.06deg) rotateZ(-1.91deg); }
+  66.67% { transform: rotateX(133.50deg) rotateZ(-1.58deg); }
+  70.83% { transform: rotateX(143.18deg) rotateZ(-1.25deg); }
+  75.00% { transform: rotateX(151.93deg) rotateZ(-0.94deg); }
+  79.17% { transform: rotateX(159.61deg) rotateZ(-0.65deg); }
+  83.33% { transform: rotateX(166.08deg) rotateZ(-0.42deg); }
+  87.50% { transform: rotateX(171.23deg) rotateZ(-0.23deg); }
+  91.67% { transform: rotateX(174.97deg) rotateZ(-0.10deg); }
+  95.83% { transform: rotateX(177.24deg) rotateZ(-0.03deg); }
+  100.00% { transform: rotateX(178.00deg) rotateZ(-0.00deg); }
 }
 @keyframes turn-back-left {
-  0%   { transform: rotateX(178deg) rotateZ(0deg); }
-  45%  { transform: rotateX(96deg) rotateZ(2.5deg); }
-  82%  { transform: rotateX(14deg) rotateZ(3.5deg); }
-  100% { transform: rotateX(0deg) rotateZ(0deg); }
+  0.00% { transform: rotateX(178.00deg) rotateZ(0.00deg); }
+  4.17% { transform: rotateX(177.24deg) rotateZ(0.03deg); }
+  8.33% { transform: rotateX(174.97deg) rotateZ(0.10deg); }
+  12.50% { transform: rotateX(171.23deg) rotateZ(0.23deg); }
+  16.67% { transform: rotateX(166.08deg) rotateZ(0.42deg); }
+  20.83% { transform: rotateX(159.61deg) rotateZ(0.65deg); }
+  25.00% { transform: rotateX(151.93deg) rotateZ(0.94deg); }
+  29.17% { transform: rotateX(143.18deg) rotateZ(1.25deg); }
+  33.33% { transform: rotateX(133.50deg) rotateZ(1.58deg); }
+  37.50% { transform: rotateX(123.06deg) rotateZ(1.91deg); }
+  41.67% { transform: rotateX(112.03deg) rotateZ(2.20deg); }
+  45.83% { transform: rotateX(100.62deg) rotateZ(2.42deg); }
+  50.00% { transform: rotateX(89.00deg) rotateZ(2.56deg); }
+  54.17% { transform: rotateX(77.38deg) rotateZ(2.59deg); }
+  58.33% { transform: rotateX(65.97deg) rotateZ(2.50deg); }
+  62.50% { transform: rotateX(54.94deg) rotateZ(2.31deg); }
+  66.67% { transform: rotateX(44.50deg) rotateZ(2.04deg); }
+  70.83% { transform: rotateX(34.82deg) rotateZ(1.70deg); }
+  75.00% { transform: rotateX(26.07deg) rotateZ(1.34deg); }
+  79.17% { transform: rotateX(18.39deg) rotateZ(0.98deg); }
+  83.33% { transform: rotateX(11.92deg) rotateZ(0.65deg); }
+  87.50% { transform: rotateX(6.77deg) rotateZ(0.38deg); }
+  91.67% { transform: rotateX(3.03deg) rotateZ(0.17deg); }
+  95.83% { transform: rotateX(0.76deg) rotateZ(0.04deg); }
+  100.00% { transform: rotateX(0.00deg) rotateZ(0.00deg); }
 }
 .leaf > .leaf-front::after {
   content: "";
@@ -257,17 +335,17 @@ textarea {
 .leaf[data-turn="right"][data-flipped="true"] > .leaf-front::after {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M-1 10 L10 -1' stroke='%233a3530' stroke-width='0.8' stroke-linecap='round' opacity='0.5'/%3E%3C/svg%3E");
   mask-image: linear-gradient(to top left, black, rgb(0 0 0 / 0.25) 45%, transparent 75%);
-  animation: turn-shade var(--flip-ms) var(--ease-turn) both;
+  animation: turn-shade var(--flip-ms) ease-in-out both;
 }
 .leaf[data-turn="left"][data-flipped="false"] > .leaf-front::after {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M-1 10 L10 -1' stroke='%233a3530' stroke-width='0.8' stroke-linecap='round' opacity='0.5'/%3E%3C/svg%3E");
   mask-image: linear-gradient(to top right, black, rgb(0 0 0 / 0.25) 45%, transparent 75%);
-  animation: turn-shade var(--flip-ms) var(--ease-turn) reverse both;
+  animation: turn-shade var(--flip-ms) ease-in-out both;
 }
 @keyframes turn-shade {
   0% { opacity: 0; }
-  40% { opacity: 1; }
-  100% { opacity: 1; }
+  50% { opacity: 0.8; }
+  100% { opacity: 0; }
 }
 /* Pages further back in the book wait unseen. */
 .leaf[data-hidden="true"] {
@@ -324,6 +402,47 @@ textarea {
   .gentle-note::backdrop { animation: none; }
 }
 
+/* ---------- First-page hint: how to turn the page ---------- */
+.turn-hint {
+  animation: hint-in 600ms var(--ease-out) 1400ms both;
+}
+.turn-hint-text {
+  display: inline-block;
+  transform-origin: 100% 100%;
+  animation: hint-wiggle 2.8s ease-in-out 2s infinite;
+}
+.turn-hint-arrow {
+  animation: hint-bob 1.4s ease-in-out 2s infinite;
+}
+.turn-hint-arrow path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: hint-draw 500ms var(--ease-out) 1700ms forwards;
+}
+.turn-hint-arrow path + path { animation-delay: 2100ms; }
+/* Hide it while the corner itself is being hovered or focused. */
+.page-corner:is(:hover, :focus-visible) ~ .turn-hint { opacity: 0; transition: opacity 200ms; }
+@keyframes hint-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes hint-wiggle {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  78% { transform: rotate(-3deg); }
+  86% { transform: rotate(2.5deg); }
+  93% { transform: rotate(-1deg); }
+}
+@keyframes hint-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 3px 2px; }
+}
+@keyframes hint-draw { to { stroke-dashoffset: 0; } }
+.touch-only { display: none; }
+@media (hover: none) {
+  .hover-only { display: none; }
+  .touch-only { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-hint-arrow path { stroke-dashoffset: 0; }
+}
+
 /* ---------- Doodling (the last page only) ---------- */
 /* While the brush has paint, a drag on the page paints instead of scrolling or selecting. */
 [data-doodle="on"] {
@@ -356,6 +475,17 @@ textarea {
 }
 .page-corner[data-side="next"] .page-curl { right: 0; }
 .page-corner[data-side="back"] .page-curl { left: 0; }
+/* While its page turns, the corner keeps rolling up (forward) or unrolls (back). */
+.leaf[data-turn="right"][data-flipped="true"] .page-corner[data-side="next"] .page-curl {
+  animation: curl-roll calc(var(--flip-ms) * 0.55) ease-in both;
+}
+.leaf[data-turn="left"][data-flipped="false"] .page-corner[data-side="back"] .page-curl {
+  animation: curl-roll calc(var(--flip-ms) * 0.55) ease-out calc(var(--flip-ms) * 0.45) reverse both;
+}
+@keyframes curl-roll {
+  from { width: 40px; height: 40px; }
+  to { width: 150px; height: 150px; }
+}
 /* Touch screens can't hover, so they keep a small dog-ear to tap. */
 @media (hover: none) {
   .page-curl { --curl: 18px; }
