@@ -356,7 +356,7 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
       </div>
 
       {/* The why: a neutral sticky note taped to the page, with the question on it and room to write. */}
-      <section className="mb-8 flex min-h-min flex-[2] flex-col lg:mb-0 lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:min-h-0 lg:justify-center" aria-labelledby={`${id}-why`}>
+      <section className={cn(hint ? "mb-11" : "mb-8", "flex min-h-min flex-[2] flex-col lg:mb-0 lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:min-h-0 lg:justify-center")} aria-labelledby={`${id}-why`}>
         <div className="sticky-note relative flex min-h-[8.5rem] flex-1 rotate-[0.8deg] flex-col short:min-h-[7rem] lg:max-h-[min(420px,60vh)]">
           <PencilBox shade={STICKY} paper={PAGE_PAPER} seed={64} radius={2} />
           <span aria-hidden="true" className="absolute -top-2.5 left-1/2 z-[1] h-5 w-16 -translate-x-1/2 -rotate-2 bg-[#e8dfcc]/80 shadow-[0_1px_0_rgb(47_43_39/0.12)]" />
@@ -423,14 +423,15 @@ function PageCorner({ side, label, onClick }: { side: "back" | "next"; label: st
  */
 function TurnHint() {
   return (
-    <p aria-hidden="true" className="turn-hint pointer-events-none absolute right-12 bottom-2.5 z-[3] flex items-end gap-1 font-display text-[1.05rem] leading-none text-ink-soft sm:right-14 sm:bottom-3 sm:text-[1.45rem]">
-      <span className="turn-hint-text">
-        <span className="hover-only">hover here &amp; click to turn!</span>
-        <span className="touch-only">tap the corner to turn!</span>
+    // The arrow's tip ends right on the page corner (the 48px turn button's middle).
+    <p aria-hidden="true" className="turn-hint pointer-events-none absolute right-4 bottom-4 z-[3] sm:right-5 sm:bottom-5 flex items-start font-display text-[1.1rem] leading-none text-ink-soft sm:text-[1.45rem]">
+      <span className="turn-hint-text -mt-1 mr-0.5">
+        <span className="hover-only">click to turn here!</span>
+        <span className="touch-only">tap to turn here!</span>
       </span>
-      <svg viewBox="0 0 40 30" className="turn-hint-arrow h-[1.6em] w-[2.1em] overflow-visible" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-        <path pathLength="1" d="M3 6 C14 2 26 6 30 16 C32 21 33 24 35 27" />
-        <path pathLength="1" d="M29.5 23.5 L35 27.5 L36.8 21" />
+      <svg viewBox="0 0 48 36" className="turn-hint-arrow mt-1 h-7 w-9 overflow-visible sm:mt-1.5 sm:h-9 sm:w-12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path pathLength="1" d="M2 4 C16 1 32 4 39 16 C43 23 45 29 47 35" />
+        <path pathLength="1" d="M41.5 31 L47.2 35.6 L49 28.6" />
       </svg>
     </p>
   );
@@ -631,8 +632,20 @@ function paletteDate(draft: IdentityDraft) {
 function PaletteActions({ shown, draft, onStartOver, info }: { shown: boolean; draft: IdentityDraft; onStartOver: () => void; info?: ReactNode }) {
   const inked = useDoodleInked();
   const cardRef = useRef<SVGSVGElement>(null);
-  const [status, setStatus] = useState("");
+  // Each message gets its own number, so the same message twice still shows (and fades) twice.
+  const [note, setNote] = useState<{ text: string; id: number }>({ text: "", id: 0 });
+  const setStatus = (text: string) => setNote((n) => ({ text, id: n.id + 1 }));
+  const status = note.text;
   const drawn = draft.drawnHex!, avoid = draft.avoidHex!;
+
+  // A finished message (saved, copied, or couldn't) fades away on its own after a moment.
+  const [fadedId, setFadedId] = useState(0);
+  useEffect(() => {
+    if (!note.text || note.text.endsWith("…")) return;
+    const t = window.setTimeout(() => setFadedId(note.id), 2600);
+    return () => window.clearTimeout(t);
+  }, [note]);
+  const showStatus = status !== "" && fadedId !== note.id;
 
   async function save() {
     if (!cardRef.current) return;
@@ -648,7 +661,7 @@ function PaletteActions({ shown, draft, onStartOver, info }: { shown: boolean; d
   async function saveDrawing() {
     try {
       await saveDoodle(PAGE_PAPER);
-      setStatus("Doodle saved. Check your downloads.");
+      setStatus("doodle saved!");
     } catch {
       setStatus("Couldn't save the doodle in this browser. Try a screenshot instead.");
     }
@@ -685,7 +698,7 @@ function PaletteActions({ shown, draft, onStartOver, info }: { shown: boolean; d
             <Button size="sm" onClick={share}>Share link</Button>
             <Button size="sm" onClick={onStartOver}>Start over</Button>
           </div>
-          <p className={cn("fixed bottom-3 left-1/2 z-[95] -translate-x-1/2 rounded-full bg-paper/95 px-3 py-1 text-xs text-ink-soft shadow-[0_1px_0_rgb(47_43_39/0.12)] transition-opacity", status ? "opacity-100" : "opacity-0")} role="status">{status}</p>
+          <p className={cn("pointer-events-none fixed bottom-3 left-1/2 z-[95] -translate-x-1/2 rounded-full bg-paper/95 px-3 py-1 text-xs text-ink-soft shadow-[0_1px_0_rgb(47_43_39/0.12)] transition-opacity duration-500", showStatus ? "opacity-100" : "opacity-0")} role="status">{status}</p>
         </div>
       </div>
       {/* The downloadable card, drawn off-screen. */}

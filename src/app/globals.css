@@ -183,13 +183,20 @@ textarea {
   left: var(--info-left);
   top: var(--info-top);
   width: var(--info-w);
-  transform: translateY(-50%);
-  opacity: 0;
-  transition: opacity 500ms var(--ease-out);
+  /* Waits off the left edge; pushed in slowly, mirroring the palette. */
+  transform: translate(calc(-1 * (var(--info-left) + var(--info-w) + 40px)), -50%);
+  transition: transform 500ms var(--ease-in-out);
 }
 .palette-side[data-shown="true"] {
-  opacity: 1;
-  transition-delay: 1300ms;
+  transform: translate(0, -50%);
+  transition: none;
+  animation: side-push 2200ms cubic-bezier(0.22, 0.61, 0.36, 1) 1000ms both;
+}
+@keyframes side-push {
+  0%   { transform: translate(calc(-1 * (var(--info-left) + var(--info-w) + 40px)), -50%); }
+  70%  { transform: translate(10px, -50%); }
+  85%  { transform: translate(-3px, -50%); }
+  100% { transform: translate(0, -50%); }
 }
 
 /* A picked paint's details sit in the open space above the palette. */
