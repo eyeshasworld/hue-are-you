@@ -3,6 +3,7 @@
 import { useId, useState, type CSSProperties } from "react";
 import type { Hex } from "@/types";
 import { hexToHsl, hslToHex, normalizeHex, type Hsl } from "@/lib/utils/color";
+import { Button } from "@/components/ui/Button";
 
 interface ColorMixerProps {
   value: Hex;
@@ -91,8 +92,21 @@ function Slider({ label, min, max, value, track, valueText, style, onChange }: S
   );
 }
 
+/** "add hex value instead": a small option that opens a field for an exact HEX. */
+export function HexOption({ value, onChange }: ColorMixerProps) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <div>
+        <Button size="sm" onClick={() => setOpen(true)} aria-expanded={false}>add hex value instead</Button>
+      </div>
+    );
+  }
+  return <HexField value={value} onChange={onChange} autoFocus onDone={() => setOpen(false)} />;
+}
+
 /** Type a HEX value directly. Keeps its own text while typing; applies on Enter or blur. */
-export function HexField({ value, onChange }: ColorMixerProps) {
+export function HexField({ value, onChange, autoFocus, onDone }: ColorMixerProps & { autoFocus?: boolean; onDone?: () => void }) {
   const [text, setText] = useState<string>(value.toUpperCase());
   const [error, setError] = useState<string | null>(null);
   const [lastValue, setLastValue] = useState<Hex>(value);
@@ -109,6 +123,7 @@ export function HexField({ value, onChange }: ColorMixerProps) {
     setLastValue(hex);
     setText(hex.toUpperCase());
     onChange(hex);
+    onDone?.();
   }
   return (
     <div className="flex shrink-0 flex-col">
@@ -118,7 +133,12 @@ export function HexField({ value, onChange }: ColorMixerProps) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); commit(); }
+          if (e.key === "Escape") { e.preventDefault(); onDone?.(); }
+        }}
+        autoFocus={autoFocus}
+        placeholder="#7F8C5A"
         spellCheck={false}
         autoComplete="off"
         aria-invalid={error ? true : undefined}

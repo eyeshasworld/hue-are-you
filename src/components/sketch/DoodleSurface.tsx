@@ -121,9 +121,10 @@ export function DoodleSurface({ children, className, enabled = true }: { childre
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] h-full w-full" />
       {children}
       {inkedAt === cleanings ? (
-        <Button size="sm" onClick={wipe} className="absolute bottom-1.5 left-1/2 z-[3] -translate-x-1/2">
-          clear doodles
-        </Button>
+        // Bottom middle of the page, level with the < and > page turns.
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 z-[3] flex justify-center sm:bottom-[2.375rem]">
+          <Button size="sm" onClick={wipe} className="pointer-events-auto">clear doodles</Button>
+        </div>
       ) : null}
     </div>
   );

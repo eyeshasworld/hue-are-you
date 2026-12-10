@@ -11,7 +11,7 @@ import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
 import { describeColor } from "@/lib/utils/color";
 import { setBrushPaint } from "@/lib/cursor/brush-cursor";
-import { ColorMixer, HexField } from "./ColorMixer";
+import { ColorMixer, HexOption } from "./ColorMixer";
 import { ColorRing } from "./ColorRing";
 import { IdentityCard } from "./IdentityCard";
 import { downloadCard, sharePath } from "./download-card";
@@ -258,25 +258,21 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
   const heading = "font-display outline-none text-[2.2rem] leading-[0.95] short:text-[1.8rem] sm:text-[2.8rem] lg:text-[min(3.75rem,8.2vh)]";
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-12 lg:gap-y-3">
-      {/* On a big screen the question, ring and controls sit together as one block, centered on the page. */}
-      <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:justify-center lg:gap-[4.5vh]">
-      <h1 id={`${id}-q`} ref={headingRef} tabIndex={-1} className={cn(heading, "shrink-0")}>{question}</h1>
-
-      <div className="contents lg:flex lg:min-h-0 lg:items-center lg:gap-[clamp(2rem,4vw,3.5rem)]">
+    // Big screens: one grid with one spacing (--g) between the ring, the controls and the note, the whole set centered on the page.
+    <div className="flex h-full min-h-0 flex-col gap-2.5 sm:gap-4 lg:grid lg:grid-cols-[min(46vh,360px,28vw)_minmax(210px,240px)_minmax(260px,420px)] lg:grid-rows-[minmax(0,1fr)_auto_auto_minmax(0,1fr)] lg:justify-center lg:gap-x-[var(--g)] lg:gap-y-0 lg:[--g:clamp(1.75rem,4vw,4rem)]">
+      <h1 id={`${id}-q`} ref={headingRef} tabIndex={-1} className={cn(heading, "shrink-0 lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:mb-[calc(var(--g)*0.8)]")}>{question}</h1>
 
       {/* The paint ring, with the person's own paint pooled in the middle. Takes whatever height is left. */}
       <ColorRing
         value={hex}
         onChange={setHex}
         paintLabel={`${name.trim() || "Your color"}, ${hex.toUpperCase()}`}
-        className="min-h-[96px] flex-[3] lg:aspect-square lg:w-[min(46vh,380px)] lg:flex-none lg:min-h-0"
+        className="min-h-[96px] flex-[3] lg:col-start-1 lg:row-start-3 lg:h-[min(46vh,360px,28vw)] lg:w-[min(46vh,360px,28vw)] lg:min-h-0 lg:flex-none"
       />
 
-      {/* Name it, its HEX, and fine mixing. */}
-      <div className="flex shrink-0 flex-col gap-2 lg:w-[250px] lg:gap-5">
-        <div className="flex items-end gap-3 lg:flex-col lg:items-stretch">
-          <div className="flex min-w-0 flex-1 flex-col">
+      {/* Name it, fine mixing, and (if wanted) an exact HEX. */}
+      <div className="flex shrink-0 flex-col gap-2 lg:col-start-2 lg:row-start-3 lg:gap-5 lg:self-center">
+        <div className="flex min-w-0 flex-col">
             <label htmlFor={`${id}-name`} className="sr-only">Give your color a name</label>
             <input
               id={`${id}-name`}
@@ -292,16 +288,13 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
                 name && handwrittenClass(name) === "font-sans" ? "font-sans text-xl" : "font-display text-[2rem]",
               )}
             />
-          </div>
-          <HexField value={hex} onChange={setHex} />
         </div>
         <ColorMixer value={hex} onChange={setHex} />
-      </div>
-      </div>
+        <HexOption value={hex} onChange={setHex} />
       </div>
 
       {/* The why: a neutral sticky note taped to the page, with the question on it and room to write. */}
-      <section className="flex min-h-min flex-[2] flex-col gap-2.5 sm:gap-4 lg:min-h-0 lg:justify-center lg:pl-2" aria-labelledby={`${id}-why`}>
+      <section className="mb-8 flex min-h-min flex-[2] flex-col lg:mb-0 lg:col-start-3 lg:row-span-4 lg:row-start-1 lg:min-h-0 lg:justify-center" aria-labelledby={`${id}-why`}>
         <div className="sticky-note relative flex min-h-[8.5rem] flex-1 rotate-[0.8deg] flex-col short:min-h-[7rem] lg:max-h-[min(420px,60vh)]">
           <PencilBox shade={STICKY} paper={PAGE_PAPER} seed={64} radius={2} />
           <span aria-hidden="true" className="absolute -top-2.5 left-1/2 z-[1] h-5 w-16 -translate-x-1/2 -rotate-2 bg-[#e8dfcc]/80 shadow-[0_1px_0_rgb(47_43_39/0.12)]" />
@@ -326,10 +319,9 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
       </section>
 
       {/* Turning pages: back on the left edge, forward on the right, like a book. */}
-      <nav aria-label="Pages" className="flex shrink-0 items-center justify-between lg:col-span-2">
-        {onBack ? <Button onClick={onBack} aria-label="Previous page" size="lg" className="px-6 text-2xl leading-none">&lt;</Button> : <span />}
-        <Button onClick={next} aria-label={nextLabel} size="lg" className="px-6 text-2xl leading-none">&gt;</Button>
-      </nav>
+      {/* Turn the page from its corners. */}
+      {onBack ? <PageCorner side="back" label="Previous page" onClick={onBack} /> : null}
+      <PageCorner side="next" label={nextLabel} onClick={next} />
 
       <GentleNote open={error !== null} title={error ? REMINDERS[error.field].title : ""} onClose={closeReminder}>
         {error ? REMINDERS[error.field].body : ""}
@@ -339,6 +331,29 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
 }
 
 const NAME_MAX = 40;
+
+/**
+ * A page corner you can turn. Always shows a small dog-ear (so touch users can
+ * see it), curls up further on hover or keyboard focus, and turns the page on
+ * click. Sits in the lower-left (back) or lower-right (forward) corner.
+ */
+function PageCorner({ side, label, onClick }: { side: "back" | "next"; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "page-corner group/corner absolute bottom-0 z-[4] h-16 w-16 outline-none",
+        side === "next" ? "right-0" : "left-0",
+      )}
+      data-side={side}
+    >
+      <span aria-hidden="true" className="page-curl" />
+    </button>
+  );
+}
 
 /** A small drawn note that asks, kindly, for what's missing. A native modal dialog: Esc or the button closes it. */
 function GentleNote({ open, title, children, onClose }: { open: boolean; title: string; children: ReactNode; onClose: () => void }) {
@@ -415,13 +430,11 @@ function PalettePage({ headingRef, draft, onBack, onEdit, onStartOver }: {
       <IdentityReading state={identity} hideOnSmall={opened.some(Boolean)} />
       </div>
 
-      <nav aria-label="Pages" className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <Button onClick={onBack} aria-label="Previous page" size="lg" className="px-6 text-2xl leading-none">&lt;</Button>
-        <span className="flex gap-3">
-          <Button onClick={onEdit}>Edit answers</Button>
-          <Button onClick={onStartOver}>Start over</Button>
-        </span>
-      </nav>
+      <div className="flex shrink-0 justify-end gap-3">
+        <Button onClick={onEdit}>Edit answers</Button>
+        <Button onClick={onStartOver}>Start over</Button>
+      </div>
+      <PageCorner side="back" label="Previous page" onClick={onBack} />
     </div>
   );
 }
@@ -566,10 +579,7 @@ function PaletteEntry({ kind, hex, name, label, why, open, onToggle }: {
 }) {
   const whyId = useId();
   const title = name || describeColor(hex);
-  // The color you're drawn to is the bigger paint; the other sits smaller beside it.
-  const size = kind === "drawn"
-    ? (open ? "min(17vh, 150px, 30vw)" : "min(15vh, 124px, 26vw)")
-    : (open ? "min(14vh, 116px, 24vw)" : "min(10vh, 84px, 19vw)");
+  const size = open ? "min(17vh, 150px, 30vw)" : "min(14vh, 116px, 24vw)";
   return (
     <li className="flex w-[min(42vw,14rem)] flex-col items-center text-center">
       <PencilHeart broken={kind === "avoid"} />

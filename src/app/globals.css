@@ -269,3 +269,41 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .note-caret { animation: none; }
 }
+
+/* ---------- Page corners: a dog-ear that curls up on hover, and turns the page on click ---------- */
+.page-curl {
+  --curl: 22px;
+  position: absolute;
+  bottom: 0;
+  width: var(--curl);
+  height: var(--curl);
+  transition: width 260ms var(--ease-out), height 260ms var(--ease-out);
+  filter: drop-shadow(-1px -1px 1.5px rgb(47 43 39 / 0.22));
+}
+.page-corner[data-side="next"] .page-curl {
+  right: 0;
+  /* lower-right triangle: the page underneath; upper-left: the back of this page, folded over */
+  background: linear-gradient(315deg, #e4dccb 0 50%, #f3eee3 50%, #fbf8f1 100%);
+  border-top-left-radius: 2px;
+}
+.page-corner[data-side="back"] .page-curl {
+  left: 0;
+  background: linear-gradient(45deg, #e4dccb 0 50%, #f3eee3 50%, #fbf8f1 100%);
+  filter: drop-shadow(1px -1px 1.5px rgb(47 43 39 / 0.22));
+  border-top-right-radius: 2px;
+}
+.page-corner:hover .page-curl,
+.page-corner:focus-visible .page-curl {
+  --curl: 46px;
+}
+.page-corner:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 999px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-curl { transition: none; }
+}

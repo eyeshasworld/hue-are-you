@@ -9,7 +9,8 @@ type Size = "sm" | "md" | "lg";
 const base =
   "relative isolate inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[color,transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink";
 
-const look = "text-paper hover:opacity-90";
+// Ink lettering in a pencil-drawn oval; on hover the oval fills with a soft pencil wash.
+const look = "group/btn text-ink";
 
 const sizes: Record<Size, string> = {
   sm: "h-8 px-4 text-xs",
@@ -17,7 +18,7 @@ const sizes: Record<Size, string> = {
   lg: "h-12 px-8 text-base",
 };
 
-const INK = "#2f2b27";
+const GRAPHITE_LINE = "#3a3530";
 
 interface CommonProps {
   variant?: Variant;
@@ -30,33 +31,31 @@ type ButtonAsButton = CommonProps & Omit<ComponentProps<"button">, "className" |
 type ButtonAsLink = CommonProps & Omit<ComponentProps<typeof Link>, "className" | "children"> & { href: string };
 
 /**
- * The backing: one loose brush stroke of paint, tapered at the start and
- * dry-brushed at the end, instead of a box.
+ * The backing: a soft oval drawn in pencil (two light passes, a little
+ * wobbly), like a word circled in a sketchbook. No box, no paint, no underline.
  */
-function Stroke() {
+function Oval() {
   const id = useId().replace(/:/g, "");
-  const fill = INK;
+  const pass1 = "M32 5 C14 5 4 16 4 30 C4 45 15 55 33 55 L168 56 C186 56 196 45 196 30 C196 15 186 4 167 5 Z";
+  const pass2 = "M30 6.5 C13 7 5.5 17 5.5 30.5 C5.5 44 16 53.5 34 53.8 L167 54.5 C184 54.2 194.6 44 194.4 29.5 C194.2 16 184 5.6 166 6.2 Z";
   return (
-    <svg className="absolute -inset-x-1 -inset-y-0.5 -z-10 h-[calc(100%+4px)] w-[calc(100%+8px)] overflow-visible" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
+    <svg className="absolute inset-0 -z-10 h-full w-full overflow-visible" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <filter id={`brush-${id}`} x="-5%" y="-15%" width="110%" height="130%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.035 0.2" numOctaves="2" seed="7" result="warp" />
-          <feDisplacementMap in="SourceGraphic" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G" result="edge" />
-          <feTurbulence type="fractalNoise" baseFrequency="0.02 0.6" numOctaves="2" seed="2" result="streaks" />
-          <feColorMatrix in="streaks" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.7 1.3" result="dry" />
-          <feComposite in="edge" in2="dry" operator="in" />
+        <filter id={`pencil-${id}`} x="-5%" y="-15%" width="110%" height="130%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="5" result="warp" />
+          <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </defs>
-      <path
-        filter={`url(#brush-${id})`}
-        fill={fill}
-        d="M7 33 C9 17 34 10 74 11 C116 12 158 7 187 12 C196 14 199 21 194 27 C199 33 198 44 190 48 C158 54 118 50 78 51 C44 52 17 55 9 45 C5 41 5 37 7 33 Z"
-      />
+      <g filter={`url(#pencil-${id})`}>
+        <path d={pass1} fill="#efe7d6" className="opacity-0 transition-opacity duration-150 group-hover/btn:opacity-100 group-focus-visible/btn:opacity-100" />
+        <path d={pass1} fill="none" stroke={GRAPHITE_LINE} strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <path d={pass2} fill="none" stroke={GRAPHITE_LINE} strokeWidth="0.8" opacity="0.45" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      </g>
     </svg>
   );
 }
 
-/** A button, or a link styled as one when `href` is given. Painted as a brush stroke. */
+/** A button, or a link styled as one when `href` is given. Drawn as a pencil oval. */
 export function Button(props: ButtonAsButton | ButtonAsLink) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { variant, size = "md", className, children, ...rest } = props;
@@ -64,14 +63,14 @@ export function Button(props: ButtonAsButton | ButtonAsLink) {
   if (rest.href !== undefined) {
     return (
       <Link {...(rest as Omit<ButtonAsLink, keyof CommonProps>)} className={classes}>
-        <Stroke />
+        <Oval />
         {children}
       </Link>
     );
   }
   return (
     <button type="button" {...(rest as Omit<ButtonAsButton, keyof CommonProps>)} className={classes}>
-      <Stroke />
+      <Oval />
       {children}
     </button>
   );
