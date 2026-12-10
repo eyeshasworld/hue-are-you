@@ -166,6 +166,43 @@ textarea {
   transition-delay: 350ms;
 }
 
+/* On the last page the book eases a little to the right, making room for the paint palette. */
+.book[data-open="true"][data-shift="true"] {
+  transform: scale(0.94);
+  translate: min(4vw, 40px) 0;
+  transition-delay: 500ms;
+}
+@media (min-width: 1024px) {
+  .book[data-open="true"][data-shift="true"] {
+    transform: scale(0.9);
+    translate: min(9vw, 130px) 0;
+  }
+}
+
+/* The paint palette lies across the left edge of the book, and slides in from the left. */
+.paint-palette {
+  position: absolute;
+  z-index: 95;
+  left: 0;
+  bottom: 9%;
+  width: clamp(150px, 42vw, 230px);
+  --slide: -110vw;
+  transform: translateX(var(--slide)) translate(-38%, 0) rotate(-6deg) translateZ(4px);
+  transition: transform 900ms var(--ease-out);
+}
+.paint-palette[data-shown="true"] {
+  --slide: 0px;
+  transition-delay: 1000ms;
+}
+@media (min-width: 1024px) {
+  .paint-palette {
+    bottom: auto;
+    top: 50%;
+    width: clamp(240px, 26vw, 340px);
+    transform: translateX(var(--slide)) translate(-72%, -46%) rotate(-8deg) translateZ(4px);
+  }
+}
+
 /* Every leaf (cover and pages) hinges on the spiral at the top edge. */
 .leaf {
   position: absolute;
@@ -285,6 +322,14 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .gentle-note[open],
   .gentle-note::backdrop { animation: none; }
+}
+
+/* ---------- Doodling (the last page only) ---------- */
+/* While the brush has paint, a drag on the page paints instead of scrolling or selecting. */
+[data-doodle="on"] {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* ---------- The sticky note's resting caret ---------- */

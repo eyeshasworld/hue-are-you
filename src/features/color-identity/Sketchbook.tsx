@@ -7,12 +7,14 @@ import { PaintSwatch } from "@/components/color/PaintSwatch";
 import { PencilBox } from "@/components/sketch/PencilBox";
 import { PencilSpiral } from "@/components/sketch/PencilSpiral";
 import { PencilCurl } from "@/components/sketch/PencilCurl";
+import { DoodleSurface, clearDoodles, saveDoodle, useDoodleInked } from "@/components/sketch/DoodleSurface";
 import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
 import { describeColor } from "@/lib/utils/color";
-import { setBrushPaint } from "@/lib/cursor/brush-cursor";
+import { setBrushPaint, useBrushPaint } from "@/lib/cursor/brush-cursor";
 import { ColorMixer, HexOption } from "./ColorMixer";
 import { ColorRing } from "./ColorRing";
+import { PaintPalette } from "./PaintPalette";
 import { IdentityCard } from "./IdentityCard";
 import { downloadCard, sharePath } from "./download-card";
 import { clearDraft, updateDraft, useIdentityDraft, type IdentityDraft } from "./draft-store";
@@ -43,6 +45,10 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   // Which way the last turn went, so the leaves that moved can turn from the corner that was picked up.
   const [turn, setTurn] = useState<{ from: number; to: number } | null>(null);
   const headings = useRef<Array<HTMLHeadingElement | null>>([]);
+  // The paint whose details are showing, picked from the paint palette.
+  const [info, setInfo] = useState<0 | 1 | null>(null);
+  const brush = useBrushPaint();
+  const onPalette = open && page === PAGES.length - 1;
 
   // After a flip lands, hand focus to the new page's question.
   useEffect(() => {
@@ -69,7 +75,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
 
   return (
     <div className="book-stage flex h-dvh shrink-0 flex-col items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
-      <div className="book relative min-h-0 w-full max-w-[1140px] flex-1 lg:max-h-[880px]" data-open={open}>
+      <div className="book relative min-h-0 w-full max-w-[1140px] flex-1 lg:max-h-[880px]" data-open={open} data-shift={onPalette}>
         {/* Drawn shadow, the back board and the edges of the page block, so the book has weight. */}
         <div aria-hidden="true" className="absolute inset-0 translate-x-[10px] translate-y-[12px]">
           <PencilBox shade={{ light: "#b9b0a2", dark: "#7d7468" }} outline={false} seed={41} radius={10} />
@@ -95,7 +101,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                   z={10 + PAGES.length - i}
                   turn={turnOf(i, turn)}
                 >
-                  <PageFrame seed={i * 7 + 3}>
+                  <PageFrame seed={i * 7 + 3} doodle={name === "palette"}>
                     {name === "drawn" && (
                       <ColorPage
                         headingRef={setHeading}
@@ -129,8 +135,6 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                         headingRef={setHeading}
                         draft={draft}
                         onBack={() => turnTo(1)}
-                        onEdit={() => turnTo(0)}
-                        onStartOver={() => { clearDraft(); setBrushPaint(null); turnTo(0); }}
                       />
                     )}
                   </PageFrame>
@@ -163,8 +167,39 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
         <div className="pointer-events-none absolute inset-x-2 -top-[26px] z-[90] h-[52px] sm:inset-x-3">
           <PencilSpiral className="h-full w-full overflow-visible" />
         </div>
+
+        {/* The paint palette slides in from the left once the last page is open, holding the two paints. */}
+        {draft?.drawnHex && draft.avoidHex ? (
+          <div className="paint-palette" data-shown={onPalette} inert={!onPalette}>
+            <PaintPalette
+              className="w-full"
+              selected={brush}
+              onPick={(i) => { setBrushPaint(i === 0 ? draft.drawnHex! : draft.avoidHex!); setInfo(i as 0 | 1); }}
+              paints={[
+                { hex: draft.drawnHex, label: `${draft.drawnName || describeColor(draft.drawnHex)}, the color you're most drawn to` },
+                { hex: draft.avoidHex, label: `${draft.avoidName || describeColor(draft.avoidHex)}, the color you're least drawn to`, broken: true },
+              ]}
+            />
+          </div>
+        ) : null}
       </div>
-      {draft?.drawnHex && draft.avoidHex ? <PaletteActions shown={open && page === PAGES.length - 1} draft={draft} /> : null}
+      {draft?.drawnHex && draft.avoidHex ? (
+        <>
+          <PaletteActions
+            shown={onPalette}
+            draft={draft}
+            onStartOver={() => { clearDraft(); setBrushPaint(null); clearDoodles(); turnTo(0); }}
+          />
+          <PaintInfo
+            open={info !== null}
+            onClose={() => setInfo(null)}
+            kind={info === 1 ? "avoid" : "drawn"}
+            hex={(info === 1 ? draft.avoidHex : draft.drawnHex)!}
+            name={info === 1 ? draft.avoidName : draft.drawnName}
+            why={info === 1 ? draft.avoidWhy : draft.drawnWhy}
+          />
+        </>
+      ) : null}
     </div>
   );
 }
@@ -204,15 +239,17 @@ function Leaf({ flipped, hidden, active, z, back = "page", turn, children }: {
   );
 }
 
-function PageFrame({ seed, children }: { seed: number; children: ReactNode }) {
+function PageFrame({ seed, doodle = false, children }: { seed: number; doodle?: boolean; children: ReactNode }) {
+  // The last page is a blank sheet to doodle on with the paints from the palette.
+  const Frame = doodle ? DoodleSurface : "div";
   return (
-    <div className="absolute inset-0">
+    <Frame className="absolute inset-0">
       <PencilBox paper={PAGE_PAPER} seed={seed} radius={5} />
       {/* Content sits below the strip the spiral is punched through, and fits the page. */}
       <div className="absolute inset-x-0 top-6 bottom-0 z-[2] overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-10 sm:pt-8 lg:px-14">
         {children}
       </div>
-    </div>
+    </Frame>
   );
 }
 
@@ -375,6 +412,13 @@ function PageCorner({ side, label, onClick }: { side: "back" | "next"; label: st
 
 /** A small drawn note that asks, kindly, for what's missing. A native modal dialog: Esc or the button closes it. */
 function GentleNote({ open, title, children, onClose }: { open: boolean; title: string; children: ReactNode; onClose: () => void }) {
+  return <NoteDialog open={open} title={title} onClose={onClose}><p className="leading-relaxed">{children}</p></NoteDialog>;
+}
+
+/** A small drawn note over the page. A native modal dialog: Esc, a click outside, or its button closes it. */
+function NoteDialog({ open, title, children, onClose, action = "Okay", aside }: {
+  open: boolean; title: string; children: ReactNode; onClose: () => void; action?: string; aside?: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -389,14 +433,17 @@ function GentleNote({ open, title, children, onClose }: { open: boolean; title: 
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className="gentle-note m-auto w-[min(88vw,380px)] overflow-visible bg-transparent p-0 text-ink"
+      className="gentle-note m-auto w-[min(88vw,400px)] overflow-visible bg-transparent p-0 text-ink"
     >
       <div className="relative -rotate-1 px-7 pt-7 pb-6">
         <PencilBox paper={PAGE_PAPER} seed={31} radius={6} />
-        <div className="relative flex flex-col items-start gap-3">
-          <h2 id={titleId} className="font-display text-3xl">{title}</h2>
-          <p className="text-base leading-relaxed">{children}</p>
-          <Button className="mt-1" onClick={onClose}>Okay</Button>
+        <div className="relative flex flex-col items-start gap-3 text-base">
+          <div className="flex w-full min-w-0 items-center gap-4">
+            {aside}
+            <h2 id={titleId} className="min-w-0 font-display text-[2.4rem] leading-[1.05] [overflow-wrap:anywhere]">{title}</h2>
+          </div>
+          {children}
+          <Button className="mt-1" onClick={onClose}>{action}</Button>
         </div>
       </div>
     </dialog>
@@ -405,54 +452,23 @@ function GentleNote({ open, title, children, onClose }: { open: boolean; title: 
 
 /* ------------------------------------------------------------------ */
 
-function PalettePage({ headingRef, draft, onBack, onEdit, onStartOver }: {
+function PalettePage({ headingRef, draft, onBack }: {
   headingRef: (el: HTMLHeadingElement | null) => void;
   draft: IdentityDraft;
   onBack: () => void;
-  onEdit: () => void;
-  onStartOver: () => void;
 }) {
-  const [opened, setOpened] = useState([false, false]);
-  const drawn = draft.drawnHex!, avoid = draft.avoidHex!;
-  const dateLabel = paletteDate(draft);
-
   const identity = useColorIdentity(draft);
-
-  const entries = [
-    { kind: "drawn" as const, hex: drawn, name: draft.drawnName, label: "most drawn to", why: draft.drawnWhy },
-    { kind: "avoid" as const, hex: avoid, name: draft.avoidName, label: "least drawn to", why: draft.avoidWhy },
-  ];
-
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2.25rem] outline-none short:text-[2rem] sm:text-6xl">your palette.</h1>
-        <p className="text-sm text-ink-soft">{dateLabel}</p>
+    // A clear page: the title and the color identity up top, the rest left blank to doodle on.
+    <div className="pointer-events-none flex h-full min-h-0 flex-col items-end text-right">
+      <div className="pointer-events-auto flex max-w-[min(100%,26rem)] flex-col items-end gap-1">
+        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2rem] leading-[1] outline-none sm:text-5xl">your palette.</h1>
+        <p className="text-xs text-ink-soft">{paletteDate(draft)}</p>
+        <IdentityReading state={identity} />
       </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center-safe lg:gap-12">
-      {/* Like a page of paint samples: small, each one labelled. Click one to read why. */}
-      <div className="flex shrink-0 flex-col items-center justify-center-safe gap-3 sm:gap-4 lg:h-full lg:min-h-0">
-        <ul className="flex items-start justify-center gap-x-[clamp(0.75rem,3vw,2.5rem)]">
-          {entries.map((e, i) => (
-            <PaletteEntry
-              key={e.label}
-              {...e}
-              open={opened[i]}
-              onToggle={() => setOpened((o) => o.map((v, j) => (j === i ? !v : v)))}
-            />
-          ))}
-        </ul>
+      <div className="pointer-events-auto">
+        <PageCorner side="back" label="Previous page" onClick={onBack} />
       </div>
-
-      <IdentityReading state={identity} hideOnSmall={opened.some(Boolean)} />
-      </div>
-
-      <div className="flex shrink-0 justify-end gap-3">
-        <Button onClick={onEdit}>Edit answers</Button>
-        <Button onClick={onStartOver}>Start over</Button>
-      </div>
-      <PageCorner side="back" label="Previous page" onClick={onBack} />
     </div>
   );
 }
@@ -491,32 +507,54 @@ function useColorIdentity(draft: IdentityDraft): IdentityState {
   return failedFor === key ? { status: "error" } : { status: "loading" };
 }
 
-/** The reading, kept visibly apart from the person's own words. */
-function IdentityReading({ state, hideOnSmall }: { state: IdentityState; hideOnSmall?: boolean }) {
+/** The color identity in brief: its title and mood words, with the full reading a press away. */
+function IdentityReading({ state }: { state: IdentityState }) {
+  const [open, setOpen] = useState(false);
   return (
-    <section aria-labelledby="identity-title" aria-busy={state.status === "loading"} className={cn("flex min-h-0 flex-col gap-1.5 text-center lg:gap-2.5 lg:text-left [overflow-wrap:anywhere]", hideOnSmall && "max-lg:hidden")}>
+    <section aria-labelledby="identity-title" aria-busy={state.status === "loading"} className="mt-3 flex min-w-0 flex-col items-end gap-1.5 [overflow-wrap:anywhere] sm:mt-5">
       <p className="text-xs tracking-wide text-ink-soft">your color identity</p>
       {state.status === "ready" ? (
         <>
-          <h2 id="identity-title" className={cn("text-ink", handwrittenClass(state.identity.title) === "font-display" ? "font-display text-[1.75rem] leading-[1] sm:text-[2.3rem]" : "text-2xl font-semibold")}>
+          <h2 id="identity-title" className={cn("text-ink", handwrittenClass(state.identity.title) === "font-display" ? "font-display text-[1.6rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold")}>
             {state.identity.title}
           </h2>
-          <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-ink-soft lg:justify-start" aria-label="Mood words">
+          <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-sm text-ink-soft" aria-label="Mood words">
             {state.identity.moodWords.map((w) => <li key={w}>{w}</li>)}
           </ul>
-          <p className="line-clamp-3 text-[0.95rem] leading-snug text-ink lg:line-clamp-4 lg:text-[min(1.0625rem,2.5vh)] lg:[@media(min-height:820px)]:line-clamp-none">{state.identity.interpretation}</p>
-          <p className="hidden text-sm leading-snug text-ink-soft lg:[@media(min-height:820px)]:block">{state.identity.observation}</p>
-          {state.identity.question ? <p className="hidden text-sm leading-snug text-ink lg:[@media(min-height:900px)]:block"><span className="text-ink-soft">to think about: </span>{state.identity.question}</p> : null}
-          <p className="text-[0.7rem] text-ink-soft/80">
-            {state.identity.source === "ai" ? "A gentle reading written by AI from your colors and words. Not a rule." : "A gentle reading of your colors and words. Not a rule."}
-          </p>
+          <Button size="sm" className="mt-1" onClick={() => setOpen(true)}>read it</Button>
+          <NoteDialog open={open} title={state.identity.title} onClose={() => setOpen(false)}>
+            <p className="leading-relaxed">{state.identity.interpretation}</p>
+            <p className="text-sm leading-relaxed text-ink-soft">{state.identity.observation}</p>
+            {state.identity.question ? <p className="text-sm leading-relaxed"><span className="text-ink-soft">to think about: </span>{state.identity.question}</p> : null}
+            <p className="text-[0.7rem] text-ink-soft/80">
+              {state.identity.source === "ai" ? "A gentle reading written by AI from your colors and words. Not a rule." : "A gentle reading of your colors and words. Not a rule."}
+            </p>
+          </NoteDialog>
         </>
       ) : state.status === "loading" ? (
-        <h2 id="identity-title" className="font-display text-[2rem] leading-[1] text-ink-soft/70 sm:text-[2.6rem]">mixing...</h2>
+        <h2 id="identity-title" className="font-display text-[1.8rem] leading-[1] text-ink-soft/70 sm:text-[2.2rem]">mixing...</h2>
       ) : (
-        <h2 id="identity-title" className="text-base text-ink-soft">Your color identity couldn&apos;t be made just now. Your palette is still here.</h2>
+        <h2 id="identity-title" className="max-w-[18rem] text-sm text-ink-soft">Your color identity couldn&apos;t be made just now. Your palette is still here.</h2>
       )}
     </section>
+  );
+}
+
+/** One of the two paints, in full: picked from the palette, which also loads the brush with it. */
+function PaintInfo({ open, onClose, kind, hex, name, why }: {
+  open: boolean; onClose: () => void; kind: "drawn" | "avoid"; hex: Hex; name: string; why: string;
+}) {
+  const title = name || describeColor(hex);
+  return (
+    <NoteDialog open={open} title={title} onClose={onClose} action="Paint with it" aside={<PaintSwatch hex={hex} shape="dab" decorative className="h-auto w-24 shrink-0" />}>
+      <p className="flex items-center gap-2 text-sm text-ink-soft">
+        <PencilHeart broken={kind === "avoid"} />
+        {kind === "drawn" ? "the color you're most drawn to" : "the color you're least drawn to"}
+      </p>
+      <p className="text-sm text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span> · {describeColor(hex)}</p>
+      <p className="max-h-[40vh] overflow-y-auto leading-relaxed [overflow-wrap:anywhere]">{why}</p>
+      <p className="text-xs text-ink-soft">Your brush has this paint now. Doodle anywhere on the page.</p>
+    </NoteDialog>
   );
 }
 
@@ -526,7 +564,8 @@ function paletteDate(draft: IdentityDraft) {
 }
 
 /** Save and share sit on the desk under the open book, once the palette page is showing. */
-function PaletteActions({ shown, draft }: { shown: boolean; draft: IdentityDraft }) {
+function PaletteActions({ shown, draft, onStartOver }: { shown: boolean; draft: IdentityDraft; onStartOver: () => void }) {
+  const inked = useDoodleInked();
   const cardRef = useRef<SVGSVGElement>(null);
   const [status, setStatus] = useState("");
   const drawn = draft.drawnHex!, avoid = draft.avoidHex!;
@@ -539,6 +578,15 @@ function PaletteActions({ shown, draft }: { shown: boolean; draft: IdentityDraft
       setStatus("Saved. Check your downloads.");
     } catch {
       setStatus("Couldn't make the image in this browser. Try a screenshot instead.");
+    }
+  }
+
+  async function saveDrawing() {
+    try {
+      await saveDoodle(PAGE_PAPER);
+      setStatus("Doodle saved. Check your downloads.");
+    } catch {
+      setStatus("Couldn't save the doodle in this browser. Try a screenshot instead.");
     }
   }
 
@@ -564,9 +612,12 @@ function PaletteActions({ shown, draft }: { shown: boolean; draft: IdentityDraft
     >
       <div className="min-h-0 overflow-hidden">
         <div className="relative flex flex-col items-center pt-4 pb-1 sm:pt-5">
-          <div className="flex items-center gap-4">
-            <Button onClick={save}>Save as image</Button>
-            <Button onClick={share}>Share link</Button>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-4">
+            <Button size="sm" onClick={clearDoodles} disabled={!inked}>Clear doodle</Button>
+            <Button size="sm" onClick={saveDrawing} disabled={!inked}>Save doodle</Button>
+            <Button size="sm" onClick={save}>Save palette</Button>
+            <Button size="sm" onClick={share}>Share link</Button>
+            <Button size="sm" onClick={onStartOver}>Start over</Button>
           </div>
           <p className={cn("fixed bottom-3 left-1/2 z-[95] -translate-x-1/2 rounded-full bg-paper/95 px-3 py-1 text-xs text-ink-soft shadow-[0_1px_0_rgb(47_43_39/0.12)] transition-opacity", status ? "opacity-100" : "opacity-0")} role="status">{status}</p>
         </div>
@@ -592,45 +643,3 @@ function PencilHeart({ broken }: { broken?: boolean }) {
   );
 }
 
-function PaletteEntry({ kind, hex, name, label, why, open, onToggle }: {
-  kind: "drawn" | "avoid"; hex: Hex; name: string; label: string; why: string; open: boolean; onToggle: () => void;
-}) {
-  const whyId = useId();
-  const title = name || describeColor(hex);
-  const size = open ? "min(17vh, 150px, 30vw)" : "min(14vh, 116px, 24vw)";
-  return (
-    <li className="flex w-[min(42vw,14rem)] flex-col items-center text-center">
-      <PencilHeart broken={kind === "avoid"} />
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={whyId}
-        className="group mt-2 flex flex-col items-center gap-1.5 rounded-xl px-2 pb-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
-      >
-        <span
-          className="block transition-[width] duration-500 ease-[var(--ease-out)]"
-          style={{ width: size }}
-        >
-          <PaintSwatch hex={hex} shape="dab" decorative className="h-auto w-full transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.04] group-active:scale-[0.98]" />
-        </span>
-        <span className={cn("line-clamp-2 max-w-full [overflow-wrap:anywhere] [@media(max-height:700px)]:line-clamp-1", handwrittenClass(title) === "font-display" ? "font-display text-[1.75rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold leading-tight")}>
-          {title}
-        </span>
-        <span className="sr-only">, {label}, {hex.toUpperCase()}{open ? ", hide why" : ", show why"}</span>
-      </button>
-      {/* The why unfolds under the color. */}
-      <div
-        id={whyId}
-        className="grid w-full transition-[grid-template-rows,opacity] duration-500 ease-[var(--ease-out)]"
-        style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}
-        inert={!open}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <p className="pt-1 text-xs text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span></p>
-          <p className="mt-2 max-h-[calc(3lh)] overflow-y-auto text-base leading-snug text-ink [overflow-wrap:anywhere] sm:text-lg [@media(max-height:700px)]:max-h-[calc(2lh)]">{why}</p>
-        </div>
-      </div>
-    </li>
-  );
-}
