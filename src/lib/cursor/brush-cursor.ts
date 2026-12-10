@@ -36,11 +36,11 @@ export function useBrushCleanings(): number {
   return useSyncExternalStore(subscribe, () => cleanings, () => 0);
 }
 
-/** Dip the cursor's brush in a paint, or pass null to clean it (and wipe doodles). */
-export function setBrushPaint(paint: Hex | null) {
+/** Dip the cursor's brush in a paint, or pass null to clean it. `wipe` also clears every page's doodles (start over). */
+export function setBrushPaint(paint: Hex | null, { wipe = false }: { wipe?: boolean } = {}) {
   if (typeof document === "undefined") return;
-  if (paint !== current || !paint) {
-    if (!paint) cleanings += 1;
+  if (paint !== current || wipe) {
+    if (wipe) cleanings += 1;
     current = paint;
     emit();
   }

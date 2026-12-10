@@ -56,7 +56,11 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
     return () => window.clearTimeout(t);
   }, [open, page, startOpen]);
 
-  const turnTo = (next: number) => setPage(Math.max(0, Math.min(PAGES.length - 1, next)));
+  // Every page starts with a clean brush.
+  const turnTo = (next: number) => {
+    setBrushPaint(null);
+    setPage(Math.max(0, Math.min(PAGES.length - 1, next)));
+  };
 
   return (
     <div className="book-stage flex h-dvh shrink-0 flex-col items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
@@ -113,7 +117,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                         headingRef={setHeading}
                         draft={draft}
                         onEdit={() => turnTo(0)}
-                        onStartOver={() => { clearDraft(); setBrushPaint(null); turnTo(0); }}
+                        onStartOver={() => { clearDraft(); setBrushPaint(null, { wipe: true }); turnTo(0); }}
                       />
                     )}
                   </PageFrame>
@@ -519,7 +523,7 @@ function PaletteActions({ shown, draft }: { shown: boolean; draft: IdentityDraft
         <div className="flex flex-col items-center gap-1 pt-6 sm:pt-7">
           <div className="flex items-center gap-4">
             <Button onClick={save}>Save as image</Button>
-            <Button variant="secondary" onClick={share}>Share link</Button>
+            <Button onClick={share}>Share link</Button>
           </div>
           <p className="min-h-5 text-sm text-ink-soft" role="status">{status}</p>
         </div>
