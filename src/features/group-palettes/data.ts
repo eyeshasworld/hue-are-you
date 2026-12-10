@@ -39,6 +39,9 @@ export interface GroupView {
 // Made or joined during this visit only.
 const extraGroups: Group[] = [];
 const extraMembers: Array<{ groupId: string; userId: string; role: "owner" | "member" }> = [];
+// Deleted or left during this visit only.
+const deletedGroups = new Set<string>();
+const leftGroups = new Set<string>();
 let version = 0;
 const listeners = new Set<() => void>();
 const changed = () => { version += 1; listeners.forEach((l) => l()); };
@@ -56,11 +59,11 @@ function membersOf(groupId: string) {
   return [
     ...mockGroupMembers.filter((m) => m.groupId === groupId).map((m) => ({ groupId, userId: m.userId, role: m.role })),
     ...extraMembers.filter((m) => m.groupId === groupId),
-  ];
+  ].filter((m) => !(m.userId === MOCK_CURRENT_USER_ID && leftGroups.has(groupId)));
 }
 
 function allGroups(): Group[] {
-  return [...mockGroups, ...extraGroups];
+  return [...mockGroups, ...extraGroups].filter((g) => !deletedGroups.has(g.id));
 }
 
 export function groupView(groupId: string): GroupView | null {
@@ -119,7 +122,23 @@ export function createGroup(name: string): string {
 /** Join a group from its invite (this visit only). */
 export function joinGroup(groupId: string) {
   if (membersOf(groupId).some((m) => m.userId === MOCK_CURRENT_USER_ID)) return;
+  leftGroups.delete(groupId);
+  if (mockGroupMembers.some((m) => m.groupId === groupId && m.userId === MOCK_CURRENT_USER_ID)) { changed(); return; }
   extraMembers.push({ groupId, userId: MOCK_CURRENT_USER_ID, role: "member" });
+  changed();
+}
+
+/** Delete a group for everyone (owners only). This visit only, in the preview. */
+export function deleteGroup(groupId: string) {
+  deletedGroups.add(groupId);
+  changed();
+}
+
+/** Leave a group you didn't start. Your colors come out of its palettes. */
+export function leaveGroup(groupId: string) {
+  leftGroups.add(groupId);
+  const i = extraMembers.findIndex((m) => m.groupId === groupId && m.userId === MOCK_CURRENT_USER_ID);
+  if (i >= 0) extraMembers.splice(i, 1);
   changed();
 }
 

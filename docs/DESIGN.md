@@ -31,4 +31,5 @@ Temporary pieces: the paper grain and pencil textures are generated in code, so 
 - **Join (`/join/[code]`):** "you're invited to …" with who's in; joining adds your two colors to the group's palettes. Unknown codes get a kind dead-end with a way back.
 - **Group palette (`/groups/[id]`):** the open book holds two pencil paint palettes, "what we're drawn to" (heart) and "what we'd rather avoid" (cracked heart), one dab per member. Picking a dab shows whose it is, its name, HEX and why beside the book; otherwise the group reading sits there (a placeholder until AI in Phase 3; it waits for two people with colors).
 - A quiet handwritten nav (hue are you? · my colors · my groups) runs along the top of these screens. The last page of the sketchbook links to my groups.
-- Nothing is saved: groups made or joined in a visit are gone after a reload, like everything else in the preview.
+- **Delete or leave:** the person who started a group can delete it ("delete group" → a drawn note: it goes for everyone, everyone keeps their own colors, can't be undone; "keep it" is first and focused). Anyone else can leave, which takes their colors out of the palettes.
+- Nothing is saved: groups made, joined, deleted or left in a visit reset after a reload, like everything else in the preview.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PaintSwatch } from "@/components/color/PaintSwatch";
 import { PencilBox } from "@/components/sketch/PencilBox";
 import { PencilSpiral } from "@/components/sketch/PencilSpiral";
@@ -10,7 +11,8 @@ import { PaintPalette } from "@/features/color-identity/PaintPalette";
 import { describeColor } from "@/lib/utils/color";
 import { cn } from "@/lib/utils/cn";
 import { handwrittenClass } from "@/lib/utils/typography";
-import { groupView, invitePath, useGroupsVersion, type GroupPaint, type GroupView } from "./data";
+import { ConfirmNote } from "./ConfirmNote";
+import { deleteGroup, groupView, invitePath, leaveGroup, useGroupsVersion, type GroupPaint, type GroupView } from "./data";
 
 type Kind = "drawn" | "avoid";
 type Pick = { kind: Kind; index: number } | null;
@@ -73,6 +75,9 @@ export function GroupPage({ id }: { id: string }) {
 
 function GroupHeader({ view }: { view: GroupView }) {
   const [status, setStatus] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const router = useRouter();
+  const owner = view.members.some((m) => m.isYou && m.role === "owner");
   async function invite() {
     const url = `${window.location.origin}${invitePath(view.group)}`;
     try {
@@ -101,10 +106,25 @@ function GroupHeader({ view }: { view: GroupView }) {
           ))}
         </ul>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" onClick={invite}>invite friends</Button>
+        <Button size="sm" onClick={() => setConfirming(true)}>{owner ? "delete group" : "leave group"}</Button>
         <span role="status" className="text-xs text-ink-soft">{status}</span>
       </div>
+      <ConfirmNote
+        open={confirming}
+        title={owner ? `delete ${view.group.name}?` : `leave ${view.group.name}?`}
+        confirm={owner ? "delete it" : "leave"}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => {
+          if (owner) deleteGroup(view.group.id); else leaveGroup(view.group.id);
+          router.push("/groups");
+        }}
+      >
+        {owner
+          ? "The group, its palettes and its invite link go away for everyone in it. Everyone keeps their own colors. This can't be undone."
+          : "Your colors and your why come out of the group's palettes. You can join again later with the invite link."}
+      </ConfirmNote>
     </header>
   );
 }
