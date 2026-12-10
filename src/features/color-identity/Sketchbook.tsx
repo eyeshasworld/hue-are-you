@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/Button";
 import { PaintSwatch } from "@/components/color/PaintSwatch";
 import { PencilBox } from "@/components/sketch/PencilBox";
 import { PencilSpiral } from "@/components/sketch/PencilSpiral";
-import { describeColor } from "@/lib/utils/color";
+import { hexToRgb } from "@/lib/utils/color";
 import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
+import { setBrushPaint } from "@/lib/cursor/brush-cursor";
 import { ColorMixer, HexField } from "./ColorMixer";
 import { ColorRing } from "./ColorRing";
 import { IdentityCard } from "./IdentityCard";
@@ -84,7 +85,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                     {name === "avoid" && (
                       <ColorPage
                         headingRef={setHeading}
-                        question="and the color you're least drawn to?"
+                        question="what's the color you're least drawn to?"
                         whyQuestion="why not this one?"
                         initialHex={draft.avoidHex ?? DEFAULT_AVOID}
                         initialName={draft.avoidName}
@@ -102,7 +103,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                         headingRef={setHeading}
                         draft={draft}
                         onEdit={() => turnTo(0)}
-                        onStartOver={() => { clearDraft(); turnTo(0); }}
+                        onStartOver={() => { clearDraft(); setBrushPaint(null); turnTo(0); }}
                       />
                     )}
                   </PageFrame>
@@ -194,7 +195,12 @@ interface ColorPageProps {
   onNext: (hex: Hex, name: string, why: string) => void;
 }
 
-type FieldError = { field: "name" | "why"; text: string } | null;
+type FieldError = { field: "name" | "why" } | null;
+
+const REMINDERS = {
+  name: { title: "name it first", body: "Give your color a name, anything that feels right. It's how you'll know it in your palette." },
+  why: { title: "one more thing", body: "Your why is what makes this palette yours. A few words, even just a feeling, is enough to turn the page." },
+} as const;
 
 /**
  * One page: mix a color, give it a name, and write why, like a journal entry.
@@ -202,7 +208,9 @@ type FieldError = { field: "name" | "why"; text: string } | null;
  * height is left once the fixed parts are placed.
  */
 function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName, initialWhy, nextLabel, onBack, onNext }: ColorPageProps) {
-  const [hex, setHex] = useState<Hex>(initialHex);
+  const [hex, setHexState] = useState<Hex>(initialHex);
+  // Picking a paint dips the cursor's brush in it.
+  const setHex = (next: Hex) => { setHexState(next); setBrushPaint(next); };
   const [name, setName] = useState(initialName);
   const [why, setWhy] = useState(initialWhy);
   const [error, setError] = useState<FieldError>(null);
@@ -213,16 +221,21 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
   function next() {
     const n = name.trim(), w = why.trim();
     if (!n) {
-      setError({ field: "name", text: "Give your color a name first." });
-      nameRef.current?.focus();
+      setError({ field: "name" });
       return;
     }
     if (!w) {
-      setError({ field: "why", text: "Write a few words. Whatever comes to mind is enough." });
-      areaRef.current?.focus();
+      setError({ field: "why" });
       return;
     }
     onNext(hex, n.slice(0, NAME_MAX), w.slice(0, 600));
+  }
+
+  function closeReminder() {
+    const field = error?.field;
+    setError(null);
+    // Back to the field that needs words.
+    requestAnimationFrame(() => (field === "name" ? nameRef.current : areaRef.current)?.focus());
   }
 
   const heading = "font-display outline-none text-[2.2rem] leading-[0.95] short:text-[1.8rem] sm:text-[2.8rem] lg:text-[min(3.75rem,8.2vh)]";
@@ -253,10 +266,8 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
               placeholder="name your color"
               autoComplete="off"
               spellCheck={false}
-              aria-invalid={error?.field === "name" ? true : undefined}
-              aria-describedby={error?.field === "name" ? `${id}-err` : undefined}
               className={cn(
-                "h-11 w-full min-w-0 border-0 border-b border-dashed border-ink/30 bg-transparent px-0.5 text-ink outline-none placeholder:font-display placeholder:text-ink-soft/55 focus-visible:border-solid focus-visible:border-ink/70 aria-invalid:border-[#a33a2a]",
+                "h-11 w-full min-w-0 border-0 bg-transparent px-0.5 text-ink outline-none placeholder:font-display placeholder:text-ink-soft/60 focus-visible:placeholder:text-ink-soft/35",
                 name && handwrittenClass(name) === "font-sans" ? "font-sans text-xl" : "font-display text-[2rem]",
               )}
             />
@@ -267,7 +278,7 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
       </div>
 
       {/* The why: just the question, then free writing on the page. */}
-      <section className="flex min-h-0 flex-[2] flex-col gap-1.5 sm:gap-3 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-dashed lg:border-ink/20 lg:pl-10" aria-labelledby={`${id}-why`}>
+      <section className="flex min-h-0 flex-[2] flex-col gap-1.5 sm:gap-3 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:pl-4" aria-labelledby={`${id}-why`}>
         <h2 id={`${id}-why`} className={cn(heading, "shrink-0")}>{whyQuestion}</h2>
         <label htmlFor={`${id}-area`} className="sr-only">{whyQuestion}</label>
         <textarea
@@ -276,22 +287,52 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
           value={why}
           maxLength={600}
           onChange={(e) => { setWhy(e.target.value); if (error?.field === "why") setError(null); }}
-          placeholder="start writing here…"
-          aria-invalid={error?.field === "why" ? true : undefined}
-          aria-describedby={error?.field === "why" ? `${id}-err` : undefined}
-          className="min-h-[3.25rem] w-full flex-1 resize-none border-0 bg-transparent p-0.5 text-lg leading-relaxed text-ink outline-none placeholder:text-ink-soft/50 focus-visible:placeholder:text-ink-soft/30 sm:text-xl"
+          className="min-h-[3.25rem] w-full flex-1 resize-none border-0 bg-transparent p-0.5 text-lg leading-relaxed text-ink outline-none sm:text-xl"
         />
-        {error ? <p id={`${id}-err`} className="shrink-0 text-sm text-[#a33a2a]" role="alert">{error.text}</p> : null}
         <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
           <Button size="lg" onClick={next}>{nextLabel}</Button>
           {onBack ? <Button variant="quiet" onClick={onBack}>Previous page</Button> : null}
         </div>
       </section>
+
+      <GentleNote open={error !== null} title={error ? REMINDERS[error.field].title : ""} onClose={closeReminder}>
+        {error ? REMINDERS[error.field].body : ""}
+      </GentleNote>
     </div>
   );
 }
 
 const NAME_MAX = 40;
+
+/** A small drawn note that asks, kindly, for what's missing. A native modal dialog: Esc or the button closes it. */
+function GentleNote({ open, title, children, onClose }: { open: boolean; title: string; children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) onClose(); }}
+      className="gentle-note m-auto w-[min(88vw,380px)] overflow-visible bg-transparent p-0 text-ink"
+    >
+      <div className="relative -rotate-1 px-7 pt-7 pb-6">
+        <PencilBox paper={PAGE_PAPER} seed={31} radius={6} />
+        <div className="relative flex flex-col items-start gap-3">
+          <h2 id={titleId} className="font-display text-3xl">{title}</h2>
+          <p className="text-base leading-relaxed">{children}</p>
+          <Button className="mt-1" onClick={onClose}>Okay</Button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 
@@ -303,6 +344,7 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
 }) {
   const cardRef = useRef<SVGSVGElement>(null);
   const [status, setStatus] = useState("");
+  const [opened, setOpened] = useState([false, false]);
   const drawn = draft.drawnHex!, avoid = draft.avoidHex!;
   const date = draft.completedAt ? new Date(draft.completedAt) : new Date();
   const dateLabel = date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -332,22 +374,40 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
     }
   }
 
+  const entries = [
+    { hex: drawn, name: draft.drawnName, label: "drawn to", why: draft.drawnWhy },
+    { hex: avoid, name: draft.avoidName, label: "not for me", why: draft.avoidWhy },
+  ];
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 sm:gap-6">
-      <div className="flex items-baseline justify-between gap-4">
-        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2.5rem] outline-none sm:text-6xl">your palette.</h1>
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2.25rem] outline-none short:text-[2rem] sm:text-6xl">your palette.</h1>
         <p className="text-sm text-ink-soft">{dateLabel}</p>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 md:grid-cols-2 md:grid-rows-1 md:gap-14">
-        <PaletteEntry hex={drawn} label="drawn to" name={draft.drawnName} why={draft.drawnWhy} tilt="-2deg" />
-        <PaletteEntry hex={avoid} label="not for me" name={draft.avoidName} why={draft.avoidWhy} tilt="1.5deg" />
+      {/* Like a page of paint samples: sparse, small, each one labelled. Tap one to read why. */}
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 sm:gap-4">
+        <ul className="flex items-start justify-center gap-x-[clamp(1.5rem,9vw,8rem)]">
+          {entries.map((e, i) => (
+            <PaletteEntry
+              key={e.label}
+              number={i + 1}
+              {...e}
+              open={opened[i]}
+              onToggle={() => setOpened((o) => o.map((v, j) => (j === i ? !v : v)))}
+            />
+          ))}
+        </ul>
+        <p className="text-sm text-ink-soft" aria-hidden={opened.every(Boolean)}>
+          {opened.some(Boolean) ? "\u00a0" : "tap a color to read why"}
+        </p>
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-dashed border-ink/25 pt-4">
+      <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button size="lg" onClick={save}>Save as image</Button>
-          <Button size="lg" variant="secondary" onClick={share}>Share link</Button>
+          <Button onClick={save}>Save as image</Button>
+          <Button variant="secondary" onClick={share}>Share link</Button>
           <span className="flex gap-5 pl-1 text-sm sm:ml-auto">
             <Button variant="quiet" onClick={onEdit}>Change my answers</Button>
             <Button variant="quiet" onClick={onStartOver}>Start over</Button>
@@ -364,22 +424,50 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
   );
 }
 
-function PaletteEntry({ hex, label, name, why, tilt }: { hex: Hex; label: string; name: string; why: string; tilt: string }) {
+function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
+  number: number; hex: Hex; name: string; label: string; why: string; open: boolean; onToggle: () => void;
+}) {
+  const { r, g, b } = hexToRgb(hex);
+  const whyId = useId();
+  const title = name || label;
   return (
-    <figure className="flex min-h-0 flex-row gap-4 md:flex-col md:justify-center md:gap-4">
-      <div className="flex min-h-0 w-2/5 shrink-0 items-center justify-center md:h-[min(36vh,320px)] md:w-full md:shrink">
-        <PaintSwatch hex={hex} className="h-auto max-h-full w-full md:h-full md:w-auto md:max-w-full" style={{ rotate: tilt }} />
+    <li className="flex w-[min(40vw,16rem)] flex-col items-center text-center">
+      <span className="text-xs tracking-[0.2em] text-ink-soft tabular-nums">
+        {String(number).padStart(2, "0")}<span className="tracking-normal"> · {label}</span>
+      </span>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={whyId}
+        className="group mt-2 flex flex-col items-center gap-1.5 rounded-xl px-2 pb-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+      >
+        <span
+          className="block transition-[width] duration-500 ease-[var(--ease-out)]"
+          style={{ width: open ? "min(20vh, 150px, 30vw)" : "min(14vh, 108px, 24vw)" }}
+        >
+          <PaintSwatch hex={hex} shape="dab" decorative className="h-auto w-full transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.04] group-active:scale-[0.98]" />
+        </span>
+        <span className={cn("max-w-full break-words", handwrittenClass(title) === "font-display" ? "font-display text-[1.75rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold leading-tight")}>
+          {title}
+        </span>
+        <span className="sr-only">{open ? ", hide why" : ", show why"}</span>
+      </button>
+      <dl className="mt-1 grid grid-cols-[auto_auto] gap-x-3 text-xs leading-relaxed text-ink-soft">
+        <dt className="italic">hex</dt><dd className="text-left font-medium tabular-nums text-ink">{hex.toUpperCase()}</dd>
+        <dt className="italic">rgb</dt><dd className="text-left tabular-nums text-ink">{r} {g} {b}</dd>
+      </dl>
+      {/* The why unfolds under the color. */}
+      <div
+        id={whyId}
+        className="grid w-full transition-[grid-template-rows,opacity] duration-500 ease-[var(--ease-out)]"
+        style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}
+        inert={!open}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <p className="max-h-[15vh] overflow-y-auto pt-3 sm:max-h-[24vh] text-base leading-snug text-ink sm:text-lg">{why}</p>
+        </div>
       </div>
-      <figcaption className="flex min-w-0 flex-col justify-center gap-1 md:gap-1.5">
-        <span className="text-sm text-ink-soft">{label}</span>
-        {name ? (
-          <span className={cn("line-clamp-2 break-words text-ink", handwrittenClass(name) === "font-display" ? "font-display text-3xl leading-[1] sm:text-[2.6rem]" : "text-2xl font-semibold leading-tight sm:text-3xl")}>
-            {name}
-          </span>
-        ) : null}
-        <span className="text-sm text-ink-soft"><span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span>, {describeColor(hex)}</span>
-        <blockquote className="line-clamp-3 max-w-md text-base leading-snug text-ink sm:text-lg">{why}</blockquote>
-      </figcaption>
-    </figure>
+    </li>
   );
 }

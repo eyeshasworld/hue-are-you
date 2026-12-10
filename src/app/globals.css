@@ -44,7 +44,7 @@ body {
 /* The pointer is a tiny drawn paintbrush (tip = hotspot). Text fields keep the
    I-beam so people can see where they're writing. */
 :root {
-  --brush-cursor: url("/icons/paintbrush-cursor.svg") 3 29;
+  --brush-cursor: url("/icons/paintbrush-cursor.svg") 4 38;
 }
 html,
 body,
@@ -224,4 +224,23 @@ textarea {
   stroke: var(--ink);
   stroke-width: 2px;
   stroke-dasharray: 3 2;
+}
+
+/* ---------- The gentle reminder note ---------- */
+.gentle-note::backdrop {
+  background: rgb(47 43 39 / 0.22);
+  animation: note-fade 200ms var(--ease-out);
+}
+.gentle-note[open] {
+  animation: note-in 260ms var(--ease-out);
+}
+@keyframes note-fade {
+  from { opacity: 0; }
+}
+@keyframes note-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gentle-note[open],
+  .gentle-note::backdrop { animation: none; }
 }
