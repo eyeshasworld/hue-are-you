@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { PaintSwatch } from "@/components/color/PaintSwatch";
 import { PencilBox } from "@/components/sketch/PencilBox";
 import { PencilSpiral } from "@/components/sketch/PencilSpiral";
-import { hexToRgb } from "@/lib/utils/color";
+import { DoodleSurface } from "@/components/sketch/DoodleSurface";
 import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
 import { setBrushPaint } from "@/lib/cursor/brush-cursor";
@@ -25,6 +25,8 @@ const DEFAULT_AVOID: Hex = "#c9a03a";
 /** Colored-pencil browns for the cover board (the founder's pick). */
 const COVER = { light: "#b98656", dark: "#6f4724" };
 const PAGE_PAPER = "#fbf8f1";
+/** A neutral, slightly warm sticky note for writing the why. */
+const STICKY = { light: "#efe7d4", dark: "#ddd0b2" };
 
 /**
  * The whole personal-identity experience as a drawn, top-bound sketchbook.
@@ -74,7 +76,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                       <ColorPage
                         headingRef={setHeading}
                         question="what color are you most drawn to right now?"
-                        whyQuestion="why this one?"
+                        whyQuestion="what does it make you feel or remember?"
                         initialHex={draft.drawnHex ?? DEFAULT_DRAWN}
                         initialName={draft.drawnName}
                         initialWhy={draft.drawnWhy}
@@ -86,7 +88,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                       <ColorPage
                         headingRef={setHeading}
                         question="what's the color you're least drawn to?"
-                        whyQuestion="why not this one?"
+                        whyQuestion="what puts you off it?"
                         initialHex={draft.avoidHex ?? DEFAULT_AVOID}
                         initialName={draft.avoidName}
                         initialWhy={draft.avoidWhy}
@@ -170,14 +172,15 @@ function Leaf({ flipped, hidden, active, z, back = "page", children }: {
 
 function PageFrame({ number, seed, children }: { number: number; seed: number; children: ReactNode }) {
   return (
-    <div className="absolute inset-0">
+    // Once a paint is picked, the page itself can be doodled on (under the words and controls).
+    <DoodleSurface className="absolute inset-0">
       <PencilBox paper={PAGE_PAPER} seed={seed} radius={5} />
       {/* Content sits below the strip the spiral is punched through, and fits the page. */}
-      <div className="absolute inset-x-0 top-6 bottom-0 overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-10 sm:pt-8 lg:px-14">
+      <div className="absolute inset-x-0 top-6 bottom-0 z-[2] overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-10 sm:pt-8 lg:px-14">
         {children}
       </div>
-      <p className="absolute right-4 bottom-2 text-xs text-ink-soft tabular-nums sm:right-6" aria-hidden="true">{number}</p>
-    </div>
+      <p className="absolute right-4 bottom-2 z-[2] text-xs text-ink-soft tabular-nums sm:right-6" aria-hidden="true">{number}</p>
+    </DoodleSurface>
   );
 }
 
@@ -249,7 +252,7 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
         value={hex}
         onChange={setHex}
         paintLabel={`${name.trim() || "Your color"}, ${hex.toUpperCase()}`}
-        className="min-h-[120px] flex-[3] lg:col-start-1 lg:row-start-2 lg:min-h-0"
+        className="min-h-[96px] flex-[3] lg:col-start-1 lg:row-start-2 lg:min-h-0"
       />
 
       {/* Name it, its HEX, and fine mixing. */}
@@ -278,17 +281,22 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
       </div>
 
       {/* The why: just the question, then free writing on the page. */}
-      <section className="flex min-h-0 flex-[2] flex-col gap-1.5 sm:gap-3 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:pl-4" aria-labelledby={`${id}-why`}>
-        <h2 id={`${id}-why`} className={cn(heading, "shrink-0")}>{whyQuestion}</h2>
+      <section className="flex min-h-min flex-[2] flex-col gap-1.5 lg:min-h-0 sm:gap-3 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:pl-4" aria-labelledby={`${id}-why`}>
+        <h2 id={`${id}-why`} className="shrink-0 font-display text-[1.75rem] leading-[0.95] outline-none short:text-[1.45rem] sm:text-[2.4rem] lg:text-[min(3rem,6.6vh)]">{whyQuestion}</h2>
         <label htmlFor={`${id}-area`} className="sr-only">{whyQuestion}</label>
-        <textarea
-          id={`${id}-area`}
-          ref={areaRef}
-          value={why}
-          maxLength={600}
-          onChange={(e) => { setWhy(e.target.value); if (error?.field === "why") setError(null); }}
-          className="min-h-[3.25rem] w-full flex-1 resize-none border-0 bg-transparent p-0.5 text-lg leading-relaxed text-ink outline-none sm:text-xl"
-        />
+        {/* A neutral sticky note, taped to the page, so it's clear where to write. */}
+        <div className="sticky-note relative flex min-h-[4.5rem] flex-1 short:min-h-[3.75rem] rotate-[0.8deg] lg:max-h-[min(340px,48vh)]">
+          <PencilBox shade={STICKY} paper={PAGE_PAPER} seed={64} radius={2} />
+          <span aria-hidden="true" className="absolute -top-2.5 left-1/2 z-[1] h-5 w-16 -translate-x-1/2 -rotate-2 bg-[#e8dfcc]/80 shadow-[0_1px_0_rgb(47_43_39/0.12)]" />
+          <textarea
+            id={`${id}-area`}
+            ref={areaRef}
+            value={why}
+            maxLength={600}
+            onChange={(e) => { setWhy(e.target.value); if (error?.field === "why") setError(null); }}
+            className="relative min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-4 pt-4 pb-3 text-lg leading-relaxed text-ink outline-none sm:px-5 sm:pt-5 sm:text-xl"
+          />
+        </div>
         <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
           <Button size="lg" onClick={next}>{nextLabel}</Button>
           {onBack ? <Button variant="quiet" onClick={onBack}>Previous page</Button> : null}
@@ -427,7 +435,6 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
 function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
   number: number; hex: Hex; name: string; label: string; why: string; open: boolean; onToggle: () => void;
 }) {
-  const { r, g, b } = hexToRgb(hex);
   const whyId = useId();
   const title = name || label;
   return (
@@ -451,12 +458,8 @@ function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
         <span className={cn("max-w-full break-words", handwrittenClass(title) === "font-display" ? "font-display text-[1.75rem] leading-[1] sm:text-[2.1rem]" : "text-xl font-semibold leading-tight")}>
           {title}
         </span>
-        <span className="sr-only">{open ? ", hide why" : ", show why"}</span>
+        <span className="sr-only">, {hex.toUpperCase()}{open ? ", hide why" : ", show why"}</span>
       </button>
-      <dl className="mt-1 grid grid-cols-[auto_auto] gap-x-3 text-xs leading-relaxed text-ink-soft">
-        <dt className="italic">hex</dt><dd className="text-left font-medium tabular-nums text-ink">{hex.toUpperCase()}</dd>
-        <dt className="italic">rgb</dt><dd className="text-left tabular-nums text-ink">{r} {g} {b}</dd>
-      </dl>
       {/* The why unfolds under the color. */}
       <div
         id={whyId}
@@ -465,6 +468,7 @@ function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
         inert={!open}
       >
         <div className="min-h-0 overflow-hidden">
+          <p className="pt-1 text-xs text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span></p>
           <p className="max-h-[15vh] overflow-y-auto pt-3 sm:max-h-[24vh] text-base leading-snug text-ink sm:text-lg">{why}</p>
         </div>
       </div>

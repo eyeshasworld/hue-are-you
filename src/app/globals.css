@@ -244,3 +244,17 @@ textarea {
   .gentle-note[open],
   .gentle-note::backdrop { animation: none; }
 }
+
+/* ---------- Doodling ---------- */
+/* While the brush has paint, a drag on the page paints instead of scrolling or
+   selecting; fields keep their usual touch behaviour. */
+[data-doodle="on"] {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-doodle="on"] :is(input, textarea) {
+  touch-action: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}

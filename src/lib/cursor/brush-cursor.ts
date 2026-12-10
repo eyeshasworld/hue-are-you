@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Hex } from "@/types";
 
 /**
@@ -18,9 +19,31 @@ function brushSvg(paint: Hex | null): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 32 32"><g transform="translate(3 29) rotate(-45)" stroke-linecap="round" stroke-linejoin="round"><g fill="none" stroke="#fbf8f1" stroke-width="3.2" opacity="0.9"><path d="${shapes.bristles}"/><path d="${shapes.ferrule}"/><path d="${shapes.handle}"/></g><path d="${shapes.handle}" fill="#b98656" stroke="#2f2b27" stroke-width="1.05"/><path d="M17 -0.9 C22 -1.3 27 -0.9 32 -0.4" fill="none" stroke="#d9b48a" stroke-width="0.9"/><path d="${shapes.ferrule}" fill="#b9b0a2" stroke="#2f2b27" stroke-width="1.05"/><path d="M11.1 -2.6 L11.2 2.6 M12.6 -2.6 L12.6 2.6" fill="none" stroke="#7d7468" stroke-width="0.6"/><path d="${shapes.bristles}" fill="#d8bf9c" stroke="#2f2b27" stroke-width="1.05"/>${tip}<path d="M5.5 -1.3 L8.6 -1.5 M5.6 1.2 L8.6 1.4" fill="none" stroke="#a98257" stroke-width="0.55"/></g></svg>`;
 }
 
-/** Dip the cursor's brush in a paint, or pass null to clean it. */
+// The paint on the brush right now, shared with anything that paints with it (doodles).
+let current: Hex | null = null;
+let cleanings = 0;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
+
+/** The paint on the brush, or null while it's clean. */
+export function useBrushPaint(): Hex | null {
+  return useSyncExternalStore(subscribe, () => current, () => null);
+}
+
+/** Changes each time the brush is washed, so doodles can be wiped with it. */
+export function useBrushCleanings(): number {
+  return useSyncExternalStore(subscribe, () => cleanings, () => 0);
+}
+
+/** Dip the cursor's brush in a paint, or pass null to clean it (and wipe doodles). */
 export function setBrushPaint(paint: Hex | null) {
   if (typeof document === "undefined") return;
+  if (paint !== current || !paint) {
+    if (!paint) cleanings += 1;
+    current = paint;
+    emit();
+  }
   const root = document.documentElement;
   if (!paint) {
     root.style.removeProperty("--brush-cursor");
