@@ -29,7 +29,7 @@ export const MOCK_CURRENT_USER_ID = "u-me";
 function entry(
   userId: string, colorType: ColorEntry["colorType"], colorHex: ColorEntry["colorHex"], explanation: string,
 ): ColorEntry {
-  return { id: `${userId}-${colorType}`, userId, colorType, colorHex, explanation, createdAt: t, isCurrent: true };
+  return { id: `${userId}-${colorType}`, userId, colorType, colorHex, colorName: null, explanation, createdAt: t, isCurrent: true };
 }
 
 export const mockColorEntries: ColorEntry[] = [

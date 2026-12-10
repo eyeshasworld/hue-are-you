@@ -1,21 +1,33 @@
 import type { Hex } from "@/types";
 
-/** Starting points for mixing, pulled from the soft, earthy moodboard. */
-export const starterColors: Array<{ hex: Hex; name: string }> = [
+/**
+ * The paint ring: 24 soft, earthy colors in hue order, going clockwise from
+ * the top. Muted like the moodboard, so people start from something gentle
+ * and mix from there.
+ */
+export const ringColors: Array<{ hex: Hex; name: string }> = [
+  { hex: "#4f7a6a", name: "pine shadow" },
+  { hex: "#5f8f7a", name: "eucalyptus" },
+  { hex: "#6b8a6a", name: "sage leaf" },
   { hex: "#7f8c5a", name: "moss" },
-  { hex: "#a8b59a", name: "sage" },
-  { hex: "#3f5a3a", name: "forest" },
-  { hex: "#5e7d77", name: "lichen" },
-  { hex: "#2e4a8c", name: "evening sky" },
-  { hex: "#8aa0c8", name: "cornflower" },
-  { hex: "#b9a3c4", name: "lilac" },
-  { hex: "#e5b3a8", name: "blush" },
-  { hex: "#c8323e", name: "lipstick red" },
-  { hex: "#c97b4a", name: "terracotta" },
-  { hex: "#c9a03a", name: "ochre" },
-  { hex: "#e2cf8a", name: "straw" },
-  { hex: "#6b4a3a", name: "cocoa" },
-  { hex: "#6e2f47", name: "plum" },
-  { hex: "#5a1f1f", name: "oxblood" },
-  { hex: "#b8ad9a", name: "stone" },
+  { hex: "#9a9a5c", name: "dried olive" },
+  { hex: "#b59a4a", name: "old brass" },
+  { hex: "#c9a03a", name: "mustard" },
+  { hex: "#d6a565", name: "honey" },
+  { hex: "#dd9a6e", name: "apricot" },
+  { hex: "#d07a3c", name: "pumpkin" },
+  { hex: "#b85c38", name: "terracotta" },
+  { hex: "#9c4a3a", name: "brick" },
+  { hex: "#8a2f2a", name: "madder red" },
+  { hex: "#6e2424", name: "oxblood" },
+  { hex: "#7a3d4a", name: "mulberry" },
+  { hex: "#c49aa6", name: "faded rose" },
+  { hex: "#6e4a66", name: "plum" },
+  { hex: "#5a4a5e", name: "aubergine" },
+  { hex: "#7a6e94", name: "lavender dusk" },
+  { hex: "#5e6f94", name: "cornflower" },
+  { hex: "#4f6a8a", name: "slate blue" },
+  { hex: "#7a9aa8", name: "rain" },
+  { hex: "#4f7f86", name: "teal" },
+  { hex: "#3e6b6b", name: "deep lagoon" },
 ];

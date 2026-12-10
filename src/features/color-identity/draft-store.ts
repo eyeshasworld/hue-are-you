@@ -10,14 +10,18 @@ import { normalizeHex } from "@/lib/utils/color";
  */
 export interface IdentityDraft {
   drawnHex: Hex | null;
+  drawnName: string;
   drawnWhy: string;
   avoidHex: Hex | null;
+  avoidName: string;
   avoidWhy: string;
   completedAt: string | null;
 }
 
 const KEY = "hue-are-you:identity-draft";
-export const emptyDraft: IdentityDraft = { drawnHex: null, drawnWhy: "", avoidHex: null, avoidWhy: "", completedAt: null };
+export const emptyDraft: IdentityDraft = {
+  drawnHex: null, drawnName: "", drawnWhy: "", avoidHex: null, avoidName: "", avoidWhy: "", completedAt: null,
+};
 
 let cached: IdentityDraft | null = null;
 const listeners = new Set<() => void>();
@@ -29,8 +33,10 @@ function read(): IdentityDraft {
     const parsed = raw ? (JSON.parse(raw) as Partial<IdentityDraft>) : {};
     cached = {
       drawnHex: normalizeHex(parsed.drawnHex ?? "") ?? null,
+      drawnName: typeof parsed.drawnName === "string" ? parsed.drawnName : "",
       drawnWhy: typeof parsed.drawnWhy === "string" ? parsed.drawnWhy : "",
       avoidHex: normalizeHex(parsed.avoidHex ?? "") ?? null,
+      avoidName: typeof parsed.avoidName === "string" ? parsed.avoidName : "",
       avoidWhy: typeof parsed.avoidWhy === "string" ? parsed.avoidWhy : "",
       completedAt: typeof parsed.completedAt === "string" ? parsed.completedAt : null,
     };

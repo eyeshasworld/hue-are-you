@@ -25,6 +25,8 @@ export interface ColorEntry {
   userId: string;
   colorHex: Hex;
   colorType: ColorType;
+  /** The person's own name for the color, e.g. "grandma's wall". */
+  colorName: string | null;
   explanation: string;
   createdAt: string;
   /** Only one current entry per user per color type. Older ones are history. */

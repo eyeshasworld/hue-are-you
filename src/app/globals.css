@@ -41,6 +41,33 @@ body {
   caret-color: var(--ink);
 }
 
+/* The pointer is a tiny drawn paintbrush (tip = hotspot). Text fields keep the
+   I-beam so people can see where they're writing. */
+:root {
+  --brush-cursor: url("/icons/paintbrush-cursor.svg") 3 29;
+}
+html,
+body,
+a,
+button,
+label,
+[role="button"],
+input[type="range"],
+.mix-range {
+  cursor: var(--brush-cursor), auto;
+}
+a,
+button,
+[role="button"],
+input[type="range"],
+.mix-range {
+  cursor: var(--brush-cursor), pointer;
+}
+input:not([type="range"]),
+textarea {
+  cursor: text;
+}
+
 ::selection {
   background: var(--ink);
   color: var(--paper);
@@ -59,7 +86,6 @@ body {
   width: 100%;
   height: 28px;
   background: transparent;
-  cursor: pointer;
 }
 .mix-range:focus-visible {
   outline: 2px solid var(--ink);
@@ -185,4 +211,17 @@ body {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---------- The paint ring ---------- */
+.ring-seg {
+  transition: filter 150ms var(--ease-out);
+}
+.ring-seg:hover {
+  filter: brightness(1.08) saturate(1.05);
+}
+.ring-seg:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-dasharray: 3 2;
 }

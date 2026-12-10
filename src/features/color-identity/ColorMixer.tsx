@@ -2,10 +2,7 @@
 
 import { useId, useState, type CSSProperties } from "react";
 import type { Hex } from "@/types";
-import { cn } from "@/lib/utils/cn";
 import { hexToHsl, hslToHex, normalizeHex, type Hsl } from "@/lib/utils/color";
-import { PaintSwatch } from "@/components/color/PaintSwatch";
-import { starterColors } from "./starter-colors";
 
 interface ColorMixerProps {
   value: Hex;
@@ -15,31 +12,24 @@ interface ColorMixerProps {
 const round = (n: number) => Math.round(n);
 
 /**
- * The color picker, sized to sit on one sketchbook page: start from a dab on
- * the palette, then mix with hue, shade and softness, or type a HEX value.
+ * Mix the color with hue, shade and softness. (Starting points are on the
+ * ColorRing; typing a HEX is HexField.)
  * Built on native range inputs, so it works with keyboard, touch and screen readers.
  */
 export function ColorMixer({ value, onChange }: ColorMixerProps) {
   // HSL is the source of truth while mixing, so hue isn't lost on greys.
   const [hsl, setHsl] = useState<Hsl>(() => hexToHsl(value));
-  const [hexText, setHexText] = useState<string>(value.toUpperCase());
-  const [hexError, setHexError] = useState<string | null>(null);
   const [lastValue, setLastValue] = useState<Hex>(value);
-  const hexId = useId();
 
   // If the parent swaps the color, resync.
   if (value !== lastValue) {
     setLastValue(value);
     if (hslToHex(hsl) !== value) setHsl(hexToHsl(value));
-    setHexText(value.toUpperCase());
-    setHexError(null);
   }
 
   function apply(hex: Hex, nextHsl: Hsl) {
     setHsl(nextHsl);
     setLastValue(hex);
-    setHexText(hex.toUpperCase());
-    setHexError(null);
     onChange(hex);
   }
 
@@ -47,16 +37,6 @@ export function ColorMixer({ value, onChange }: ColorMixerProps) {
     const merged = { ...hsl, ...next };
     apply(hslToHex(merged), merged);
   };
-  const pick = (hex: Hex) => apply(hex, hexToHsl(hex));
-
-  function commitHexText() {
-    const hex = normalizeHex(hexText);
-    if (!hex) {
-      setHexError("Try a HEX like #7F8C5A.");
-      return;
-    }
-    pick(hex);
-  }
 
   const { h, s, l } = hsl;
   const thumb = { "--thumb": value } as CSSProperties;
@@ -65,33 +45,8 @@ export function ColorMixer({ value, onChange }: ColorMixerProps) {
   const softTrack = `linear-gradient(to right, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`;
 
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
-      <fieldset>
-        <legend className="sr-only">Start from a color on the palette</legend>
-        <div className="grid max-w-[380px] grid-cols-8 gap-1">
-          {starterColors.map((c) => {
-            const selected = c.hex === value;
-            return (
-              <button
-                key={c.hex}
-                type="button"
-                onClick={() => pick(c.hex)}
-                aria-label={`${c.name}, ${c.hex.toUpperCase()}`}
-                aria-pressed={selected}
-                className={cn(
-                  "relative aspect-square rounded-full transition-transform duration-150 ease-[var(--ease-out)] hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink",
-                  selected && "scale-110",
-                )}
-              >
-                <PaintSwatch hex={c.hex} shape="dab" decorative className="h-full w-full" />
-                {selected ? <span className="absolute inset-[-2px] rounded-full ring-[1.5px] ring-ink" aria-hidden="true" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-1">
+    <div className="flex flex-col">
+      <fieldset className="flex flex-col">
         <legend className="sr-only">Mix the color</legend>
         <Slider label="Hue" min={0} max={359} value={round(h)} track={hueTrack} style={thumb}
           valueText={`hue ${round(h)} degrees`} onChange={(v) => mix({ h: v })} />
@@ -101,24 +56,6 @@ export function ColorMixer({ value, onChange }: ColorMixerProps) {
           valueText={`${round(s)}% vivid`} onChange={(v) => mix({ s: v })} />
       </fieldset>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <label htmlFor={hexId} className="w-20 text-sm">HEX</label>
-        <input
-          id={hexId}
-          value={hexText}
-          onChange={(e) => setHexText(e.target.value)}
-          onBlur={commitHexText}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") { e.preventDefault(); commitHexText(); }
-          }}
-          spellCheck={false}
-          autoComplete="off"
-          aria-invalid={hexError ? true : undefined}
-          aria-describedby={hexError ? `${hexId}-err` : undefined}
-          className="h-9 w-28 rounded-md border border-ink/30 bg-transparent px-2.5 text-sm font-medium tracking-wide uppercase tabular-nums transition-colors hover:border-ink/50 focus-visible:border-ink focus-visible:outline-none aria-invalid:border-[#a33a2a]"
-        />
-        {hexError ? <p id={`${hexId}-err`} className="text-sm text-[#a33a2a]">{hexError}</p> : null}
-      </div>
     </div>
   );
 }
@@ -150,6 +87,45 @@ function Slider({ label, min, max, value, track, valueText, style, onChange }: S
         className="mix-range"
         style={{ ...style, "--track": track } as CSSProperties}
       />
+    </div>
+  );
+}
+
+/** Type a HEX value directly. Keeps its own text while typing; applies on Enter or blur. */
+export function HexField({ value, onChange }: ColorMixerProps) {
+  const [text, setText] = useState<string>(value.toUpperCase());
+  const [error, setError] = useState<string | null>(null);
+  const [lastValue, setLastValue] = useState<Hex>(value);
+  const id = useId();
+  if (value !== lastValue) {
+    setLastValue(value);
+    setText(value.toUpperCase());
+    setError(null);
+  }
+  function commit() {
+    const hex = normalizeHex(text);
+    if (!hex) { setError("Try a HEX like #7F8C5A."); return; }
+    setError(null);
+    setLastValue(hex);
+    setText(hex.toUpperCase());
+    onChange(hex);
+  }
+  return (
+    <div className="flex shrink-0 flex-col">
+      <label htmlFor={id} className="sr-only">HEX value</label>
+      <input
+        id={id}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}
+        spellCheck={false}
+        autoComplete="off"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-err` : undefined}
+        className="h-9 w-[6.5rem] rounded-md border border-ink/25 bg-transparent px-2 text-sm font-medium tracking-wide uppercase tabular-nums transition-colors hover:border-ink/50 focus-visible:border-ink focus-visible:outline-none aria-invalid:border-[#a33a2a]"
+      />
+      {error ? <p id={`${id}-err`} className="text-xs text-[#a33a2a]">{error}</p> : null}
     </div>
   );
 }
