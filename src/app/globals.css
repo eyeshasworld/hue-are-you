@@ -166,74 +166,56 @@ textarea {
   transition-delay: 350ms;
 }
 
-/* On the last page the book eases over to the right, leaving room on its left
-   for the title and color identity (big screens), and the paint palette rests
-   on its lower-right corner. */
-.book[data-open="true"][data-shift="true"] {
-  transform: scale(0.97);
+/* On the last page (big screens) the book shrinks and slides so the title fits
+   on its left and the paint palette on its right; the numbers are measured in
+   usePaletteLayout and arrive as variables on the stage. */
+[data-layout="side"] .book[data-open="true"][data-shift="true"] {
+  transform: scale(var(--book-s, 1)) translateX(calc(var(--book-x, 0px) / var(--book-s, 1)));
   transition-delay: 500ms;
 }
-@media (min-width: 1024px) {
-  .book[data-open="true"][data-shift="true"] {
-    --s: 0.7;
-    transform: scale(var(--s));
-    /* Enough room on the left for a ~300px column, never past the right edge. */
-    translate: max(0px, calc(320px - (100vw - min(100vw - 64px, 1140px) * var(--s)) / 2)) 0;
-  }
+[data-layout="side"] .palette-actions[data-shown="true"] {
+  transform: translateX(var(--book-x, 0px));
 }
-@media (min-width: 1280px) {
-  .book[data-open="true"][data-shift="true"] { --s: 0.78; }
-}
-/* The buttons stay centered under the book. */
-@media (min-width: 1024px) {
-  .palette-actions {
-    --s: 0.7;
-    translate: max(0px, calc(320px - (100vw - min(100vw - 64px, 1140px) * var(--s)) / 2)) 0;
-  }
-}
-@media (min-width: 1280px) {
-  .palette-actions { --s: 0.78; }
-}
+
 
 .palette-side {
   position: absolute;
-  left: 2rem;
-  top: 50%;
-  width: 280px;
+  left: var(--info-left);
+  top: var(--info-top);
+  width: var(--info-w);
   transform: translateY(-50%);
   opacity: 0;
-  translate: -16px 0;
-  transition: opacity 500ms var(--ease-out), translate 500ms var(--ease-out);
+  transition: opacity 500ms var(--ease-out);
 }
 .palette-side[data-shown="true"] {
   opacity: 1;
-  translate: 0 0;
   transition-delay: 1300ms;
 }
-@media (min-width: 1600px) {
-  .palette-side { left: max(2rem, calc((100vw - 1140px * 0.78) / 2 - 340px)); }
-}
 
-/* The paint palette rests on the book's lower-right corner, sliding in from the right. */
+/* A picked paint's details sit in the open space above the palette. */
+.paint-detail {
+  position: absolute;
+  left: calc(var(--pal-left) + 6px);
+  top: calc(var(--pal-top) - 20px);
+  width: calc(var(--pal-w) + 10px);
+  transform: translateY(-100%);
+}
+.paint-detail-in { animation: detail-in 350ms var(--ease-out); }
+@keyframes detail-in { from { opacity: 0; translate: 0 6px; } }
+
+/* The paint palette lies on the desk to the right of the book, sliding in from the right edge. */
 .paint-palette {
   position: absolute;
   z-index: 95;
-  right: 0;
-  bottom: 0;
-  width: clamp(130px, 34vw, 200px);
-  --slide: 110vw;
-  transform: translateX(var(--slide)) translate(8%, 6%) rotate(-7deg) translateZ(4px);
+  left: var(--pal-left);
+  top: var(--pal-top);
+  width: var(--pal-w);
+  transform: translateX(110vw) rotate(-7deg);
   transition: transform 900ms var(--ease-out);
 }
 .paint-palette[data-shown="true"] {
-  --slide: 0px;
-  transition-delay: 1000ms;
-}
-@media (min-width: 1024px) {
-  .paint-palette {
-    width: clamp(260px, 26vw, 360px);
-    transform: translateX(var(--slide)) translate(16%, 14%) rotate(-7deg) translateZ(4px);
-  }
+  transform: translateX(0) rotate(-7deg);
+  transition-delay: 1100ms;
 }
 
 /* Every leaf (cover and pages) hinges on the spiral at the top edge. */

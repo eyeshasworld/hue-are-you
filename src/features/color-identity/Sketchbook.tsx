@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Hex } from "@/types";
 import { Button } from "@/components/ui/Button";
-import { PaintSwatch } from "@/components/color/PaintSwatch";
 import { PencilBox } from "@/components/sketch/PencilBox";
 import { PencilSpiral } from "@/components/sketch/PencilSpiral";
 import { PencilCurl } from "@/components/sketch/PencilCurl";
@@ -15,6 +14,7 @@ import { setBrushPaint, useBrushPaint } from "@/lib/cursor/brush-cursor";
 import { ColorMixer, HexOption } from "./ColorMixer";
 import { ColorRing } from "./ColorRing";
 import { PaintPalette } from "./PaintPalette";
+import { usePaletteLayout } from "./usePaletteLayout";
 import { IdentityCard } from "./IdentityCard";
 import { downloadCard, sharePath } from "./download-card";
 import { clearDraft, updateDraft, useIdentityDraft, type IdentityDraft } from "./draft-store";
@@ -49,6 +49,9 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   const [info, setInfo] = useState<0 | 1 | null>(null);
   const brush = useBrushPaint();
   const onPalette = open && page === PAGES.length - 1;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const bookRef = useRef<HTMLDivElement>(null);
+  const layout = usePaletteLayout(stageRef, bookRef);
 
   // After a flip lands, hand focus to the new page's question.
   useEffect(() => {
@@ -68,14 +71,15 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   // Every page starts with a clean brush.
   const turnTo = (next: number) => {
     setBrushPaint(null);
+    setInfo(null);
     const to = Math.max(0, Math.min(PAGES.length - 1, next));
     if (to !== page) setTurn({ from: page, to });
     setPage(to);
   };
 
   return (
-    <div className="book-stage relative flex h-dvh shrink-0 flex-col items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
-      <div className="book relative min-h-0 w-full max-w-[1140px] flex-1 lg:max-h-[880px]" data-open={open} data-shift={onPalette}>
+    <div ref={stageRef} style={layout.vars as CSSProperties} data-layout={layout.mode} className="book-stage relative flex h-dvh shrink-0 flex-col items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
+      <div ref={bookRef} className="book relative min-h-0 w-full max-w-[1140px] flex-1 lg:max-h-[880px]" data-open={open} data-shift={onPalette}>
         {/* Drawn shadow, the back board and the edges of the page block, so the book has weight. */}
         <div aria-hidden="true" className="absolute inset-0 translate-x-[10px] translate-y-[12px]">
           <PencilBox shade={{ light: "#b9b0a2", dark: "#7d7468" }} outline={false} seed={41} radius={10} />
@@ -168,35 +172,36 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
           <PencilSpiral className="h-full w-full overflow-visible" />
         </div>
 
-        {/* The paint palette slides in to the book's lower-right corner once the last page is open, holding the two paints. */}
-        {draft?.drawnHex && draft.avoidHex ? (
-          <div className="paint-palette" data-shown={onPalette} inert={!onPalette}>
-            <PaintPalette
-              className="w-full"
-              selected={brush}
-              onPick={(i) => { setBrushPaint(i === 0 ? draft.drawnHex! : draft.avoidHex!); setInfo(i as 0 | 1); }}
-              paints={[
-                { hex: draft.drawnHex, label: `${draft.drawnName || describeColor(draft.drawnHex)}, the color you're most drawn to` },
-                { hex: draft.avoidHex, label: `${draft.avoidName || describeColor(draft.avoidHex)}, the color you're least drawn to`, broken: true },
-              ]}
-            />
-          </div>
-        ) : null}
       </div>
       {draft?.drawnHex && draft.avoidHex ? (
         <>
           <PaletteExtras
             shown={onPalette}
             draft={draft}
+            mode={layout.mode}
+            detail={
+              info === null ? null : (
+                <PaintDetail
+                  key={info}
+                  kind={info === 1 ? "avoid" : "drawn"}
+                  hex={(info === 1 ? draft.avoidHex : draft.drawnHex)!}
+                  name={info === 1 ? draft.avoidName : draft.drawnName}
+                  why={info === 1 ? draft.avoidWhy : draft.drawnWhy}
+                />
+              )
+            }
+            palette={
+              <PaintPalette
+                className="w-full"
+                selected={brush}
+                onPick={(i) => { setBrushPaint(i === 0 ? draft.drawnHex! : draft.avoidHex!); setInfo(i as 0 | 1); }}
+                paints={[
+                  { hex: draft.drawnHex, label: `${draft.drawnName || describeColor(draft.drawnHex)}, the color you're most drawn to` },
+                  { hex: draft.avoidHex, label: `${draft.avoidName || describeColor(draft.avoidHex)}, the color you're least drawn to`, broken: true },
+                ]}
+              />
+            }
             onStartOver={() => { clearDraft(); setBrushPaint(null); clearDoodles(); turnTo(0); }}
-          />
-          <PaintInfo
-            open={info !== null}
-            onClose={() => setInfo(null)}
-            kind={info === 1 ? "avoid" : "drawn"}
-            hex={(info === 1 ? draft.avoidHex : draft.drawnHex)!}
-            name={info === 1 ? draft.avoidName : draft.drawnName}
-            why={info === 1 ? draft.avoidWhy : draft.drawnWhy}
           />
         </>
       ) : null}
@@ -493,7 +498,9 @@ function PalettePage({ headingRef, onBack }: {
  * color identity (beside the book on big screens, under it on phones) and the
  * buttons under the book.
  */
-function PaletteExtras({ shown, draft, onStartOver }: { shown: boolean; draft: IdentityDraft; onStartOver: () => void }) {
+function PaletteExtras({ shown, draft, onStartOver, mode, palette, detail }: {
+  shown: boolean; draft: IdentityDraft; onStartOver: () => void; mode: "side" | "stack"; palette: ReactNode; detail: ReactNode;
+}) {
   const identity = useColorIdentity(draft);
   const about = (align: "start" | "center") => (
     <div className={cn("flex min-w-0 flex-col gap-1", align === "center" ? "items-center text-center" : "items-start text-left")}>
@@ -502,11 +509,31 @@ function PaletteExtras({ shown, draft, onStartOver }: { shown: boolean; draft: I
       <IdentityReading state={identity} align={align} />
     </div>
   );
+  if (mode === "side") {
+    // Big screens: the title on the left of the book, the paint palette on its right, nothing on the page.
+    return (
+      <>
+        <aside className="palette-side" data-shown={shown} inert={!shown}>{about("start")}</aside>
+        <div className="paint-palette" data-shown={shown} inert={!shown}>{palette}</div>
+        {/* A picked paint's details, in the open space above the palette. */}
+        <div className="paint-detail" aria-live="polite">{shown ? detail : null}</div>
+        <PaletteActions shown={shown} draft={draft} onStartOver={onStartOver} />
+      </>
+    );
+  }
+  // Phones: under the book, the palette beside the title, then the buttons.
   return (
-    <>
-      <aside className="palette-side max-lg:hidden" data-shown={shown} inert={!shown}>{about("start")}</aside>
-      <PaletteActions shown={shown} draft={draft} onStartOver={onStartOver} info={<div className="pb-3 lg:hidden">{about("center")}</div>} />
-    </>
+    <PaletteActions
+      shown={shown}
+      draft={draft}
+      onStartOver={onStartOver}
+      info={
+        <div className="flex w-full items-center justify-center gap-4 pb-3">
+          <div className="paint-palette-stack w-[clamp(110px,32vw,170px)] shrink-0" data-shown={shown}>{palette}</div>
+          <div className="min-w-0" aria-live="polite">{detail ?? about("start")}</div>
+        </div>
+      }
+    />
   );
 }
 
@@ -578,21 +605,20 @@ function IdentityReading({ state, align = "start" }: { state: IdentityState; ali
   );
 }
 
-/** One of the two paints, in full: picked from the palette, which also loads the brush with it. */
-function PaintInfo({ open, onClose, kind, hex, name, why }: {
-  open: boolean; onClose: () => void; kind: "drawn" | "avoid"; hex: Hex; name: string; why: string;
-}) {
+/** One of the two paints, in full: shown beside the palette once it's picked (which also loads the brush). */
+function PaintDetail({ kind, hex, name, why }: { kind: "drawn" | "avoid"; hex: Hex; name: string; why: string }) {
   const title = name || describeColor(hex);
   return (
-    <NoteDialog open={open} title={title} onClose={onClose} action="Paint with it" aside={<PaintSwatch hex={hex} shape="dab" decorative className="h-auto w-24 shrink-0" />}>
-      <p className="flex items-center gap-2 text-sm text-ink-soft">
+    <div className="paint-detail-in flex min-w-0 flex-col items-start gap-1.5 text-left [overflow-wrap:anywhere]">
+      <p className={cn("leading-[1.05] text-ink", handwrittenClass(title) === "font-display" ? "font-display text-[1.7rem] lg:text-[2.2rem]" : "text-xl font-semibold")}>{title}</p>
+      <p className="flex items-center gap-1.5 text-xs text-ink-soft">
         <PencilHeart broken={kind === "avoid"} />
         {kind === "drawn" ? "the color you're most drawn to" : "the color you're least drawn to"}
       </p>
-      <p className="text-sm text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span> · {describeColor(hex)}</p>
-      <p className="max-h-[40vh] overflow-y-auto leading-relaxed [overflow-wrap:anywhere]">{why}</p>
-      <p className="text-xs text-ink-soft">Your brush has this paint now. Doodle anywhere on the page.</p>
-    </NoteDialog>
+      <p className="text-xs text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span> · {describeColor(hex)}</p>
+      <p className="max-h-[min(30vh,9lh)] overflow-y-auto text-[0.95rem] leading-snug text-ink">{why}</p>
+      <p className="text-[0.7rem] text-ink-soft">on your brush now: doodle away</p>
+    </div>
   );
 }
 
@@ -644,7 +670,8 @@ function PaletteActions({ shown, draft, onStartOver, info }: { shown: boolean; d
 
   return (
     <div
-      className="palette-actions grid w-full max-w-[1140px] shrink-0 transition-[grid-template-rows,opacity] duration-700 ease-[var(--ease-in-out)]"
+      data-shown={shown}
+      className="palette-actions grid w-full max-w-[1140px] shrink-0 transition-[grid-template-rows,opacity,transform] duration-700 ease-[var(--ease-in-out)]"
       style={{ gridTemplateRows: shown ? "1fr" : "0fr", opacity: shown ? 1 : 0, transitionDelay: shown ? "500ms" : "0ms" }}
       inert={!shown}
     >
