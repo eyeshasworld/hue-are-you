@@ -14,5 +14,7 @@ export const artwork = {
 
 export type ArtworkName = keyof typeof artwork;
 
-/** Paper/canvas texture laid over the page background. */
-export const paperTexture: string | null = null; // e.g. "/textures/paper.png"
+/*
+  Paper, desk and cover textures are placeholder CSS noise in src/app/globals.css
+  (--grain, --fibres). Swap them for scans in public/textures when supplied.
+*/

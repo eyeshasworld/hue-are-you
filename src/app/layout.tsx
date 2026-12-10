@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Geist } from "next/font/google";
-import { PaperTexture } from "@/components/layout/PaperTexture";
 import "./globals.css";
 
 // Founder-supplied display face. Lives in public/fonts so it can be swapped
@@ -26,8 +25,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
-        <PaperTexture />
+      <body className="desk flex min-h-full flex-col">
         {children}
       </body>
     </html>

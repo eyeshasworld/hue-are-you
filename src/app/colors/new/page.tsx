@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import { IdentityExercise } from "@/features/color-identity/IdentityExercise";
+import { Sketchbook } from "@/features/color-identity/Sketchbook";
 
 export const metadata: Metadata = { title: "Your two colors" };
 
+/** Straight into the open sketchbook, skipping the cover. */
 export default function NewIdentityPage() {
-  return <IdentityExercise />;
+  return (
+    <main id="main" className="flex flex-1 flex-col">
+      <Sketchbook startOpen />
+    </main>
+  );
 }
