@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 /*
-  Design tokens. Placeholder neutrals only: the interface stays quiet so the
-  colors people choose are the loudest thing on the page. Every value here is
-  meant to be replaced once final references are agreed.
+  Sketchbook tokens. The interface is paper and pencil so that the colors
+  people choose are the only paint on the page.
 */
 :root {
-  --paper: #f6f1e7;      /* warm off-white page */
-  --paper-deep: #ece4d4; /* raised / alternate surface */
-  --ink: #2b2723;        /* primary text */
-  --ink-soft: #6b625a;   /* secondary text */
-  --line: #d8cfbf;       /* thin borders */
+  --paper: #f4efe4;        /* cartridge paper */
+  --paper-deep: #e9e1d1;   /* shadowed paper, gutters */
+  --ink: #2f2b27;          /* soft graphite-black for text */
+  --ink-soft: #6e655b;     /* pencil grey for notes (5.3:1 on paper) */
+  --line: #d4cab8;         /* faint pencil rule */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @theme inline {
@@ -24,9 +25,10 @@
 }
 
 body {
-  background: var(--paper);
+  background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
+  caret-color: var(--ink);
 }
 
 ::selection {
@@ -34,9 +36,75 @@ body {
   color: var(--paper);
 }
 
+/* Handwritten display text: the font's glyphs sit small in their box, so tighten. */
+.font-display {
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Mixing sliders (the color picker) ---------- */
+.mix-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.mix-range:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+.mix-range::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px rgb(47 43 39 / 0.12);
+}
+.mix-range::-moz-range-track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px rgb(47 43 39 / 0.12);
+}
+.mix-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--thumb, var(--paper));
+  border: 3px solid var(--paper);
+  box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgb(47 43 39 / 0.25);
+  transition: transform 140ms var(--ease-out);
+}
+.mix-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--thumb, var(--paper));
+  border: 3px solid var(--paper);
+  box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgb(47 43 39 / 0.25);
+}
+.mix-range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+/* ---------- One authored moment: paint settling onto the page ---------- */
+@keyframes paint-settle {
+  from { opacity: 0; transform: scale(0.94) rotate(var(--r, 0deg)); filter: blur(3px); }
+  to   { opacity: 1; transform: scale(1) rotate(var(--r, 0deg)); filter: blur(0); }
+}
+.paint-settle {
+  animation: paint-settle 700ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }
