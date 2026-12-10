@@ -27,20 +27,20 @@ export const mockProfiles: Profile[] = [
 export const MOCK_CURRENT_USER_ID = "u-me";
 
 function entry(
-  userId: string, colorType: ColorEntry["colorType"], colorHex: ColorEntry["colorHex"], explanation: string,
+  userId: string, colorType: ColorEntry["colorType"], colorHex: ColorEntry["colorHex"], colorName: string, explanation: string,
 ): ColorEntry {
-  return { id: `${userId}-${colorType}`, userId, colorType, colorHex, colorName: null, explanation, createdAt: t, isCurrent: true };
+  return { id: `${userId}-${colorType}`, userId, colorType, colorHex, colorName, explanation, createdAt: t, isCurrent: true };
 }
 
 export const mockColorEntries: ColorEntry[] = [
-  entry("u-me", "attraction", "#7f8c5a", "It reminds me of the moss on the wall outside my grandmother's house. Quiet and a bit overgrown."),
-  entry("u-me", "avoidance", "#e8547a", "I find it too loud. It feels like it's asking for attention I don't have."),
-  entry("u-maya", "attraction", "#e8547a", "It's the color of my favourite lipstick. It makes me feel brave."),
-  entry("u-maya", "avoidance", "#8a7f6b", "It feels like a waiting room. I don't know why, I just do."),
-  entry("u-theo", "attraction", "#2e4a8c", "The colour of the sky about twenty minutes after sunset."),
-  entry("u-theo", "avoidance", "#c9b458", "I associate it with being car sick as a kid."),
-  entry("u-ines", "attraction", "#c97b4a", "Terracotta pots, summer, my mum's kitchen."),
-  entry("u-ines", "avoidance", "#7f8c5a", "It makes me feel a bit damp, like a forest after too much rain."),
+  entry("u-me", "attraction", "#7f8c5a", "garden wall moss", "It reminds me of the moss on the wall outside my grandmother's house. Quiet and a bit overgrown."),
+  entry("u-me", "avoidance", "#e8547a", "shouty pink", "I find it too loud. It feels like it's asking for attention I don't have."),
+  entry("u-maya", "attraction", "#e8547a", "brave lipstick", "It's the color of my favourite lipstick. It makes me feel brave."),
+  entry("u-maya", "avoidance", "#8a7f6b", "waiting room", "It feels like a waiting room. I don't know why, I just do."),
+  entry("u-theo", "attraction", "#2e4a8c", "after sunset", "The colour of the sky about twenty minutes after sunset."),
+  entry("u-theo", "avoidance", "#c9b458", "car sick yellow", "I associate it with being car sick as a kid."),
+  entry("u-ines", "attraction", "#c97b4a", "terracotta", "Terracotta pots, summer, my mum's kitchen."),
+  entry("u-ines", "avoidance", "#7f8c5a", "soggy forest", "It makes me feel a bit damp, like a forest after too much rain."),
   // Sam has joined a group but hasn't picked colors yet.
 ];
 
@@ -90,5 +90,12 @@ export const mockGroupInterpretations: Record<string, GroupInterpretation> = {
     ],
     notableContrasts: ["Everyone's attraction colors are muted except one bright pink."],
     conversationStarter: "Maya and you described the same pink in opposite ways. What does it remind each of you of?",
+  },
+  "g-family": {
+    overallMood: "Earthy and homely: both of you reach for colors that feel like a place.",
+    commonThemes: ["Home and the people in it"],
+    interestingDifferences: ["Your moss green is the color Inès would rather avoid."],
+    notableContrasts: ["One of you finds green calm, the other finds it damp."],
+    conversationStarter: "What would a room painted in both of your favorite colors feel like?",
   },
 };

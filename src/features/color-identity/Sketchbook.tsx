@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Hex } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { PencilBox } from "@/components/sketch/PencilBox";
 import { PencilSpiral } from "@/components/sketch/PencilSpiral";
 import { PencilCurl } from "@/components/sketch/PencilCurl";
+import { COVER, PAGE_PAPER, PencilHeart, STICKY } from "@/components/sketch/kit";
 import { DoodleSurface, clearDoodles, saveDoodle, useDoodleInked } from "@/components/sketch/DoodleSurface";
 import { handwrittenClass } from "@/lib/utils/typography";
 import { cn } from "@/lib/utils/cn";
 import { describeColor } from "@/lib/utils/color";
-import { setBrushPaint, useBrushPaint } from "@/lib/cursor/brush-cursor";
+import { setBrushPaint } from "@/lib/cursor/brush-cursor";
 import { ColorMixer, HexOption } from "./ColorMixer";
 import { ColorRing } from "./ColorRing";
 import { PaintPalette } from "./PaintPalette";
@@ -26,11 +28,6 @@ const PAGES = ["drawn", "avoid", "palette"] as const;
 const DEFAULT_DRAWN: Hex = "#7f8c5a";
 const DEFAULT_AVOID: Hex = "#c9a03a";
 
-/** Colored-pencil browns for the cover board (the founder's pick). */
-const COVER = { light: "#b98656", dark: "#6f4724" };
-const PAGE_PAPER = "#fbf8f1";
-/** A neutral, slightly warm sticky note for writing the why. */
-const STICKY = { light: "#efe7d4", dark: "#ddd0b2" };
 
 /**
  * The whole personal-identity experience as a drawn, top-bound sketchbook.
@@ -47,7 +44,6 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   const headings = useRef<Array<HTMLHeadingElement | null>>([]);
   // The paint whose details are showing, picked from the paint palette.
   const [info, setInfo] = useState<0 | 1 | null>(null);
-  const brush = useBrushPaint();
   const onPalette = open && page === PAGES.length - 1;
   const stageRef = useRef<HTMLDivElement>(null);
   const bookRef = useRef<HTMLDivElement>(null);
@@ -193,11 +189,11 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
             palette={
               <PaintPalette
                 className="w-full"
-                selected={brush}
+                selected={info}
                 onPick={(i) => { setBrushPaint(i === 0 ? draft.drawnHex! : draft.avoidHex!); setInfo(i as 0 | 1); }}
                 paints={[
-                  { hex: draft.drawnHex, label: `${draft.drawnName || describeColor(draft.drawnHex)}, the color you're most drawn to` },
-                  { hex: draft.avoidHex, label: `${draft.avoidName || describeColor(draft.avoidHex)}, the color you're least drawn to`, broken: true },
+                  { hex: draft.drawnHex, label: `${draft.drawnName || describeColor(draft.drawnHex)}, the color you're most drawn to`, heart: "whole" },
+                  { hex: draft.avoidHex, label: `${draft.avoidName || describeColor(draft.avoidHex)}, the color you're least drawn to`, heart: "broken" },
                 ]}
               />
             }
@@ -508,6 +504,7 @@ function PaletteExtras({ shown, draft, onStartOver, mode, palette, detail }: {
       <p className="font-display text-[1.9rem] leading-[1] lg:text-[2.6rem]">your palette.</p>
       <p className="text-xs text-ink-soft">{paletteDate(draft)}</p>
       <IdentityReading state={identity} align={align} />
+      <Link href="/groups" className="mt-2 rounded-sm text-sm text-ink-soft outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ink">see my groups →</Link>
     </div>
   );
   if (mode === "side") {
@@ -709,16 +706,4 @@ function PaletteActions({ shown, draft, onStartOver, info }: { shown: boolean; d
   );
 }
 
-const HEART = "M12 20.2 C6.2 15.6 3 12.4 3 8.6 C3 6 5 4 7.5 4 C9.4 4 10.9 5.3 12 7 C13.1 5.3 14.6 4 16.5 4 C19 4 21 6 21 8.6 C21 12.4 17.8 15.6 12 20.2 Z";
-
-/** A small pencil heart: whole for the color you're drawn to, cracked for the one you're not. */
-function PencilHeart({ broken }: { broken?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6 overflow-visible" aria-hidden="true" fill="none" stroke="var(--ink)" strokeLinecap="round" strokeLinejoin="round">
-      <path d={HEART} strokeWidth="1.6" />
-      <path d={HEART} strokeWidth="0.7" opacity="0.45" transform="translate(0.6 0.4)" />
-      {broken ? <path d="M12 7 L10.4 10.3 L13.2 12.6 L10.9 15.8 L12 20" strokeWidth="1.5" /> : null}
-    </svg>
-  );
-}
 
