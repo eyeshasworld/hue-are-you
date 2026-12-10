@@ -258,3 +258,14 @@ textarea {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* ---------- The sticky note's resting caret ---------- */
+.note-caret {
+  animation: caret-blink 1.06s steps(1, end) infinite;
+}
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-caret { animation: none; }
+}

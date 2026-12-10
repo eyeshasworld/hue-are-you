@@ -16,3 +16,7 @@ Set by the founder on 2026-12-10 after the first iteration.
 Temporary pieces: the paper grain and pencil textures are generated in code, so they can be swapped for scans of real drawings later.
 
 - **Doodling:** once a paint is picked, pressing and dragging on any empty part of a page paints a stroke in that color, under the words and controls (`DoodleSurface`). Fields, the ring, sliders and buttons never start a doodle. Doodles aren't saved; Start over wipes them.
+- **Buttons:** painted as one loose brush stroke (ink for the main action, a soft neutral wash for the rest), never boxes. Quiet actions are plain text with no underline.
+- **Spiral:** each coil comes up out of a punched hole, loops over the top edge and goes down behind the pages.
+- **Color identity:** the palette page shows a gentle reading of the two colors and the person's words: a short name, mood words, a few sentences, an observation and a question to think about. It sits apart from the person's own words and says it's a reading, not a rule. `POST /api/identity` uses OpenAI on the server when `OPENAI_API_KEY` is set, and a built-in reading otherwise or if the AI fails. It's made once per set of answers.
+- **No saving yet:** answers live in memory only, so reloading starts a fresh sketchbook. Save as image and Share link sit on the desk under the book once the palette shows.

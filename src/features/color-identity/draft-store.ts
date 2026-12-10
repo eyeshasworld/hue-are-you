@@ -2,11 +2,12 @@
 
 import { useSyncExternalStore } from "react";
 import type { Hex } from "@/types";
-import { normalizeHex } from "@/lib/utils/color";
+import type { ColorIdentity } from "@/lib/ai/identity";
 
 /**
- * The person's in-progress answers. Phase 1 keeps them in this browser's
- * localStorage only. Phase 2 saves them to Supabase instead.
+ * The person's in-progress answers, kept in memory only: reloading the page
+ * starts a fresh sketchbook (the founder's call). Phase 2 can save finished
+ * identities to Supabase for signed-in people.
  */
 export interface IdentityDraft {
   drawnHex: Hex | null;
@@ -16,49 +17,34 @@ export interface IdentityDraft {
   avoidName: string;
   avoidWhy: string;
   completedAt: string | null;
+  /** The color identity made from these answers, and the answers it was made from (so it's only remade when they change). */
+  identity: ColorIdentity | null;
+  identityFor: string | null;
 }
 
-const KEY = "hue-are-you:identity-draft";
 export const emptyDraft: IdentityDraft = {
-  drawnHex: null, drawnName: "", drawnWhy: "", avoidHex: null, avoidName: "", avoidWhy: "", completedAt: null,
+  drawnHex: null, drawnName: "", drawnWhy: "", avoidHex: null, avoidName: "", avoidWhy: "", completedAt: null, identity: null, identityFor: null,
 };
 
 let cached: IdentityDraft | null = null;
 const listeners = new Set<() => void>();
 
 function read(): IdentityDraft {
-  if (cached) return cached;
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    const parsed = raw ? (JSON.parse(raw) as Partial<IdentityDraft>) : {};
-    cached = {
-      drawnHex: normalizeHex(parsed.drawnHex ?? "") ?? null,
-      drawnName: typeof parsed.drawnName === "string" ? parsed.drawnName : "",
-      drawnWhy: typeof parsed.drawnWhy === "string" ? parsed.drawnWhy : "",
-      avoidHex: normalizeHex(parsed.avoidHex ?? "") ?? null,
-      avoidName: typeof parsed.avoidName === "string" ? parsed.avoidName : "",
-      avoidWhy: typeof parsed.avoidWhy === "string" ? parsed.avoidWhy : "",
-      completedAt: typeof parsed.completedAt === "string" ? parsed.completedAt : null,
-    };
-  } catch {
+  if (!cached) {
     cached = emptyDraft;
+    // Earlier versions kept answers in this browser; tidy them away.
+    try { window.localStorage.removeItem("hue-are-you:identity-draft"); } catch {}
   }
   return cached;
 }
 
 export function updateDraft(patch: Partial<IdentityDraft>) {
   cached = { ...read(), ...patch };
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(cached));
-  } catch {
-    // Storage full or blocked: keep the answers in memory for this visit.
-  }
   listeners.forEach((l) => l());
 }
 
 export function clearDraft() {
   cached = emptyDraft;
-  try { window.localStorage.removeItem(KEY); } catch {}
   listeners.forEach((l) => l());
 }
 
@@ -67,7 +53,7 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Returns null during server rendering, then the saved draft in the browser. */
+/** Returns null during server rendering, then the current draft in the browser. */
 export function useIdentityDraft(): IdentityDraft | null {
   return useSyncExternalStore(subscribe, read, () => null);
 }

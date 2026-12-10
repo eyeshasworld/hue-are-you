@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useBrushCleanings, useBrushPaint } from "@/lib/cursor/brush-cursor";
 
 /** Anything you'd press, type in or pick from never starts a doodle. */
@@ -12,10 +12,13 @@ const INTERACTIVE = "button, a, input, textarea, select, label, [role='radio'], 
  * under the page's words and controls. Doodles live only while the page is
  * open: they aren't saved.
  */
-export function DoodleSurface({ children, className }: { children: ReactNode; className?: string }) {
-  const paint = useBrushPaint();
+export function DoodleSurface({ children, className, enabled = true }: { children: ReactNode; className?: string; enabled?: boolean }) {
+  const brush = useBrushPaint();
+  const paint = enabled ? brush : null;
   const cleanings = useBrushCleanings();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The wash count when this page was last painted on: a wash (start over) clears it too.
+  const [inkedAt, setInkedAt] = useState<number | null>(null);
   const stroke = useRef<{ id: number; x: number; y: number; mx: number; my: number; t: number; w: number } | null>(null);
 
   // Match the canvas to the page in real pixels, keeping what's been drawn.
@@ -41,10 +44,17 @@ export function DoodleSurface({ children, className }: { children: ReactNode; cl
     return () => observer.disconnect();
   }, []);
 
+  function wipe() {
+    const canvas = canvasRef.current;
+    canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+    setInkedAt(null);
+  }
+
   // Washing the brush (start over) wipes the page.
   useEffect(() => {
+    if (!cleanings) return;
     const canvas = canvasRef.current;
-    if (cleanings && canvas) canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+    canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
   }, [cleanings]);
 
   function point(e: PointerEvent) {
@@ -61,6 +71,7 @@ export function DoodleSurface({ children, className }: { children: ReactNode; cl
     const { x, y, scale } = point(e);
     const w = 6 * scale;
     stroke.current = { id: e.pointerId, x, y, mx: x, my: y, t: e.timeStamp, w };
+    setInkedAt(cleanings);
     // A dab where the brush lands.
     const ctx = canvasRef.current.getContext("2d")!;
     ctx.fillStyle = paint;
@@ -108,6 +119,15 @@ export function DoodleSurface({ children, className }: { children: ReactNode; cl
     >
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] h-full w-full" />
       {children}
+      {inkedAt === cleanings ? (
+        <button
+          type="button"
+          onClick={wipe}
+          className="absolute right-10 bottom-1 z-[3] rounded-sm px-1.5 py-0.5 text-xs text-ink-soft underline decoration-wavy decoration-ink/30 underline-offset-[3px] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-ink sm:right-12"
+        >
+          clear doodles
+        </button>
+      ) : null}
     </div>
   );
 }

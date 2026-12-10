@@ -15,6 +15,7 @@ import { ColorRing } from "./ColorRing";
 import { IdentityCard } from "./IdentityCard";
 import { downloadCard, sharePath } from "./download-card";
 import { clearDraft, updateDraft, useIdentityDraft, type IdentityDraft } from "./draft-store";
+import { identityKey, validateIdentity, type ColorIdentity } from "@/lib/ai/identity";
 
 const FLIP_MS = 850;
 const PAGES = ["drawn", "avoid", "palette"] as const;
@@ -44,15 +45,22 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const delay = startOpen && page === 0 ? 0 : FLIP_MS;
-    const t = window.setTimeout(() => headings.current[page]?.focus({ preventScroll: true }), delay);
+    const t = window.setTimeout(() => {
+      const heading = headings.current[page];
+      // On a computer, land in the sticky note so the caret is already blinking.
+      const note = window.matchMedia("(pointer: fine)").matches
+        ? heading?.closest(".leaf")?.querySelector<HTMLTextAreaElement>(".sticky-note textarea")
+        : null;
+      (note ?? heading)?.focus({ preventScroll: true });
+    }, delay);
     return () => window.clearTimeout(t);
   }, [open, page, startOpen]);
 
   const turnTo = (next: number) => setPage(Math.max(0, Math.min(PAGES.length - 1, next)));
 
   return (
-    <div className="book-stage flex h-dvh shrink-0 items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
-      <div className="book relative h-full w-full max-w-[1140px] lg:max-h-[880px]" data-open={open}>
+    <div className="book-stage flex h-dvh shrink-0 flex-col items-center justify-center overflow-hidden px-3 py-5 sm:px-8 sm:py-8">
+      <div className="book relative min-h-0 w-full max-w-[1140px] flex-1 lg:max-h-[880px]" data-open={open}>
         {/* Drawn shadow, the back board and the edges of the page block, so the book has weight. */}
         <div aria-hidden="true" className="absolute inset-0 translate-x-[10px] translate-y-[12px]">
           <PencilBox shade={{ light: "#b9b0a2", dark: "#7d7468" }} outline={false} seed={41} radius={10} />
@@ -71,7 +79,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
               const setHeading = (el: HTMLHeadingElement | null) => { headings.current[i] = el; };
               return (
                 <Leaf key={name} flipped={i < page} hidden={i > page + 1 || !open} active={open && i === page} z={10 + PAGES.length - i}>
-                  <PageFrame number={i + 1} seed={i * 7 + 3}>
+                  <PageFrame number={i + 1} seed={i * 7 + 3} doodle={name !== "palette"}>
                     {name === "drawn" && (
                       <ColorPage
                         headingRef={setHeading}
@@ -88,7 +96,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
                       <ColorPage
                         headingRef={setHeading}
                         question="what's the color you're least drawn to?"
-                        whyQuestion="what puts you off it?"
+                        whyQuestion="what is off putting about it?"
                         initialHex={draft.avoidHex ?? DEFAULT_AVOID}
                         initialName={draft.avoidName}
                         initialWhy={draft.avoidWhy}
@@ -139,6 +147,7 @@ export function Sketchbook({ startOpen = false }: { startOpen?: boolean }) {
           <PencilSpiral className="h-full w-full overflow-visible" />
         </div>
       </div>
+      {draft?.drawnHex && draft.avoidHex ? <PaletteActions shown={open && page === PAGES.length - 1} draft={draft} /> : null}
     </div>
   );
 }
@@ -170,10 +179,10 @@ function Leaf({ flipped, hidden, active, z, back = "page", children }: {
   );
 }
 
-function PageFrame({ number, seed, children }: { number: number; seed: number; children: ReactNode }) {
+function PageFrame({ number, seed, doodle = true, children }: { number: number; seed: number; doodle?: boolean; children: ReactNode }) {
   return (
     // Once a paint is picked, the page itself can be doodled on (under the words and controls).
-    <DoodleSurface className="absolute inset-0">
+    <DoodleSurface className="absolute inset-0" enabled={doodle}>
       <PencilBox paper={PAGE_PAPER} seed={seed} radius={5} />
       {/* Content sits below the strip the spiral is punched through, and fits the page. */}
       <div className="absolute inset-x-0 top-6 bottom-0 z-[2] overflow-y-auto overscroll-contain px-4 pt-5 pb-6 sm:px-10 sm:pt-8 lg:px-14">
@@ -280,22 +289,28 @@ function ColorPage({ headingRef, question, whyQuestion, initialHex, initialName,
         <ColorMixer value={hex} onChange={setHex} />
       </div>
 
-      {/* The why: just the question, then free writing on the page. */}
-      <section className="flex min-h-min flex-[2] flex-col gap-1.5 lg:min-h-0 sm:gap-3 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:pl-4" aria-labelledby={`${id}-why`}>
-        <h2 id={`${id}-why`} className="shrink-0 font-display text-[1.75rem] leading-[0.95] outline-none short:text-[1.45rem] sm:text-[2.4rem] lg:text-[min(3rem,6.6vh)]">{whyQuestion}</h2>
-        <label htmlFor={`${id}-area`} className="sr-only">{whyQuestion}</label>
-        {/* A neutral sticky note, taped to the page, so it's clear where to write. */}
-        <div className="sticky-note relative flex min-h-[4.5rem] flex-1 short:min-h-[3.75rem] rotate-[0.8deg] lg:max-h-[min(340px,48vh)]">
+      {/* The why: a neutral sticky note taped to the page, with the question on it and room to write. */}
+      <section className="flex min-h-min flex-[2] flex-col gap-2.5 sm:gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:justify-center lg:pl-2" aria-labelledby={`${id}-why`}>
+        <div className="sticky-note relative flex min-h-[8.5rem] flex-1 rotate-[0.8deg] flex-col short:min-h-[7rem] lg:max-h-[min(420px,60vh)]">
           <PencilBox shade={STICKY} paper={PAGE_PAPER} seed={64} radius={2} />
           <span aria-hidden="true" className="absolute -top-2.5 left-1/2 z-[1] h-5 w-16 -translate-x-1/2 -rotate-2 bg-[#e8dfcc]/80 shadow-[0_1px_0_rgb(47_43_39/0.12)]" />
-          <textarea
-            id={`${id}-area`}
-            ref={areaRef}
-            value={why}
-            maxLength={600}
-            onChange={(e) => { setWhy(e.target.value); if (error?.field === "why") setError(null); }}
-            className="relative min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-4 pt-4 pb-3 text-lg leading-relaxed text-ink outline-none sm:px-5 sm:pt-5 sm:text-xl"
-          />
+          <h2 id={`${id}-why`} className="relative shrink-0 px-4 pt-5 font-display text-[1.5rem] leading-[1] short:pt-4 short:text-[1.3rem] sm:px-5 sm:pt-6 sm:text-[2rem] lg:text-[min(2.3rem,5vh)]">
+            <label htmlFor={`${id}-area`}>{whyQuestion}</label>
+          </h2>
+          <div className="relative flex min-h-0 flex-1 text-lg sm:text-xl">
+            <textarea
+              id={`${id}-area`}
+              ref={areaRef}
+              value={why}
+              maxLength={600}
+              onChange={(e) => { setWhy(e.target.value); if (error?.field === "why") setError(null); }}
+              className="peer relative min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-4 pt-2 pb-3 leading-relaxed text-ink caret-ink outline-none sm:px-5"
+            />
+            {/* A blinking caret on the empty note (the real one takes over once it's focused). */}
+            {why ? null : (
+              <span aria-hidden="true" className="note-caret pointer-events-none absolute top-[0.75rem] left-4 h-[1.15em] w-[2px] rounded-full bg-ink peer-focus:hidden sm:left-5" />
+            )}
+          </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
           <Button size="lg" onClick={next}>{nextLabel}</Button>
@@ -350,12 +365,124 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
   onEdit: () => void;
   onStartOver: () => void;
 }) {
-  const cardRef = useRef<SVGSVGElement>(null);
-  const [status, setStatus] = useState("");
   const [opened, setOpened] = useState([false, false]);
   const drawn = draft.drawnHex!, avoid = draft.avoidHex!;
+  const dateLabel = paletteDate(draft);
+
+  const identity = useColorIdentity(draft);
+
+  const entries = [
+    { hex: drawn, name: draft.drawnName, label: "drawn to", why: draft.drawnWhy },
+    { hex: avoid, name: draft.avoidName, label: "not for me", why: draft.avoidWhy },
+  ];
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2.25rem] outline-none short:text-[2rem] sm:text-6xl">your palette.</h1>
+        <p className="text-sm text-ink-soft">{dateLabel}</p>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center-safe lg:gap-12">
+      {/* Like a page of paint samples: small, each one labelled. Click one to read why. */}
+      <div className="flex shrink-0 flex-col items-center justify-center-safe gap-3 sm:gap-4 lg:h-full lg:min-h-0">
+        <ul className="flex items-start justify-center gap-x-[clamp(0.75rem,3vw,2.5rem)]">
+          {entries.map((e, i) => (
+            <PaletteEntry
+              key={e.label}
+              number={i + 1}
+              {...e}
+              open={opened[i]}
+              onToggle={() => setOpened((o) => o.map((v, j) => (j === i ? !v : v)))}
+            />
+          ))}
+        </ul>
+      </div>
+
+      <IdentityReading state={identity} />
+      </div>
+
+      <div className="flex justify-end gap-6 text-sm">
+        <Button variant="quiet" onClick={onEdit}>Change my answers</Button>
+        <Button variant="quiet" onClick={onStartOver}>Start over</Button>
+      </div>
+    </div>
+  );
+}
+
+type IdentityState = { status: "loading" } | { status: "ready"; identity: ColorIdentity } | { status: "error" };
+
+/**
+ * The color identity for these answers: from the draft if it was already made
+ * for exactly these answers, otherwise asked for once from the server.
+ */
+function useColorIdentity(draft: IdentityDraft): IdentityState {
+  const input = {
+    drawn: { hex: draft.drawnHex!, name: draft.drawnName, why: draft.drawnWhy },
+    avoid: { hex: draft.avoidHex!, name: draft.avoidName, why: draft.avoidWhy },
+  };
+  const key = identityKey(input);
+  const fresh = draft.identity && draft.identityFor === key ? draft.identity : null;
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const body = JSON.stringify(input);
+
+  useEffect(() => {
+    if (fresh) return;
+    const controller = new AbortController();
+    fetch("/api/identity", { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((raw) => {
+        const identity = validateIdentity(raw, (raw as { source?: string })?.source === "ai" ? "ai" : "local");
+        if (identity) updateDraft({ identity, identityFor: key });
+        else setFailedFor(key);
+      })
+      .catch((err) => { if (!controller.signal.aborted) setFailedFor(key); void err; });
+    return () => controller.abort();
+  }, [fresh, key, body]);
+
+  if (fresh) return { status: "ready", identity: fresh };
+  return failedFor === key ? { status: "error" } : { status: "loading" };
+}
+
+/** The reading, kept visibly apart from the person's own words. */
+function IdentityReading({ state }: { state: IdentityState }) {
+  return (
+    <section aria-labelledby="identity-title" aria-busy={state.status === "loading"} className="flex min-h-0 flex-col gap-2 text-center lg:gap-3 lg:text-left">
+      <p className="text-xs tracking-wide text-ink-soft">your color identity</p>
+      {state.status === "ready" ? (
+        <>
+          <h2 id="identity-title" className={cn("text-ink", handwrittenClass(state.identity.title) === "font-display" ? "font-display text-[2rem] leading-[1] sm:text-[2.6rem]" : "text-2xl font-semibold")}>
+            {state.identity.title}
+          </h2>
+          <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-ink-soft lg:justify-start" aria-label="Mood words">
+            {state.identity.moodWords.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+          <p className="line-clamp-4 text-base leading-snug text-ink short:line-clamp-3 lg:line-clamp-5 lg:text-[min(1.125rem,2.6vh)]">{state.identity.interpretation}</p>
+          <p className="hidden text-sm leading-snug text-ink-soft lg:[@media(min-height:700px)]:block">{state.identity.observation}</p>
+          {state.identity.question ? <p className="hidden text-sm leading-snug text-ink lg:[@media(min-height:780px)]:block"><span className="text-ink-soft">to think about: </span>{state.identity.question}</p> : null}
+          <p className="text-[0.7rem] text-ink-soft/80">
+            {state.identity.source === "ai" ? "A gentle reading written by AI from your colors and words. Not a rule." : "A gentle reading of your colors and words. Not a rule."}
+          </p>
+        </>
+      ) : state.status === "loading" ? (
+        <h2 id="identity-title" className="font-display text-[2rem] leading-[1] text-ink-soft/70 sm:text-[2.6rem]">mixing...</h2>
+      ) : (
+        <h2 id="identity-title" className="text-base text-ink-soft">Your color identity couldn&apos;t be made just now. Your palette is still here.</h2>
+      )}
+    </section>
+  );
+}
+
+function paletteDate(draft: IdentityDraft) {
   const date = draft.completedAt ? new Date(draft.completedAt) : new Date();
-  const dateLabel = date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** Save and share sit on the desk under the open book, once the palette page is showing. */
+function PaletteActions({ shown, draft }: { shown: boolean; draft: IdentityDraft }) {
+  const cardRef = useRef<SVGSVGElement>(null);
+  const [status, setStatus] = useState("");
+  const drawn = draft.drawnHex!, avoid = draft.avoidHex!;
 
   async function save() {
     if (!cardRef.current) return;
@@ -382,51 +509,24 @@ function PalettePage({ headingRef, draft, onEdit, onStartOver }: {
     }
   }
 
-  const entries = [
-    { hex: drawn, name: draft.drawnName, label: "drawn to", why: draft.drawnWhy },
-    { hex: avoid, name: draft.avoidName, label: "not for me", why: draft.avoidWhy },
-  ];
-
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-        <h1 ref={headingRef} tabIndex={-1} className="font-display text-[2.25rem] outline-none short:text-[2rem] sm:text-6xl">your palette.</h1>
-        <p className="text-sm text-ink-soft">{dateLabel}</p>
-      </div>
-
-      {/* Like a page of paint samples: sparse, small, each one labelled. Tap one to read why. */}
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 sm:gap-4">
-        <ul className="flex items-start justify-center gap-x-[clamp(1.5rem,9vw,8rem)]">
-          {entries.map((e, i) => (
-            <PaletteEntry
-              key={e.label}
-              number={i + 1}
-              {...e}
-              open={opened[i]}
-              onToggle={() => setOpened((o) => o.map((v, j) => (j === i ? !v : v)))}
-            />
-          ))}
-        </ul>
-        <p className="text-sm text-ink-soft" aria-hidden={opened.every(Boolean)}>
-          {opened.some(Boolean) ? "\u00a0" : "tap a color to read why"}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button onClick={save}>Save as image</Button>
-          <Button variant="secondary" onClick={share}>Share link</Button>
-          <span className="flex gap-5 pl-1 text-sm sm:ml-auto">
-            <Button variant="quiet" onClick={onEdit}>Change my answers</Button>
-            <Button variant="quiet" onClick={onStartOver}>Start over</Button>
-          </span>
+    <div
+      className="grid w-full max-w-[1140px] shrink-0 transition-[grid-template-rows,opacity] duration-700 ease-[var(--ease-in-out)]"
+      style={{ gridTemplateRows: shown ? "1fr" : "0fr", opacity: shown ? 1 : 0, transitionDelay: shown ? "500ms" : "0ms" }}
+      inert={!shown}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <div className="flex flex-col items-center gap-1 pt-6 sm:pt-7">
+          <div className="flex items-center gap-4">
+            <Button onClick={save}>Save as image</Button>
+            <Button variant="secondary" onClick={share}>Share link</Button>
+          </div>
+          <p className="min-h-5 text-sm text-ink-soft" role="status">{status}</p>
         </div>
-        <p className="min-h-5 text-sm text-ink-soft" role="status">{status}</p>
       </div>
-
       {/* The downloadable card, drawn off-screen. */}
       <div className="pointer-events-none fixed -left-[9999px] top-0 w-[1080px]" aria-hidden="true">
-        <IdentityCard ref={cardRef} drawnHex={drawn} avoidHex={avoid} drawnName={draft.drawnName} avoidName={draft.avoidName} drawnWhy={draft.drawnWhy} avoidWhy={draft.avoidWhy} dateLabel={dateLabel} />
+        <IdentityCard ref={cardRef} drawnHex={drawn} avoidHex={avoid} drawnName={draft.drawnName} avoidName={draft.avoidName} drawnWhy={draft.drawnWhy} avoidWhy={draft.avoidWhy} dateLabel={paletteDate(draft)} />
       </div>
     </div>
   );
@@ -438,7 +538,7 @@ function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
   const whyId = useId();
   const title = name || label;
   return (
-    <li className="flex w-[min(40vw,16rem)] flex-col items-center text-center">
+    <li className="flex w-[min(42vw,14rem)] flex-col items-center text-center">
       <span className="text-xs tracking-[0.2em] text-ink-soft tabular-nums">
         {String(number).padStart(2, "0")}<span className="tracking-normal"> · {label}</span>
       </span>
@@ -451,7 +551,7 @@ function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
       >
         <span
           className="block transition-[width] duration-500 ease-[var(--ease-out)]"
-          style={{ width: open ? "min(20vh, 150px, 30vw)" : "min(14vh, 108px, 24vw)" }}
+          style={{ width: open ? "min(17vh, 140px, 28vw)" : "min(12vh, 100px, 22vw)" }}
         >
           <PaintSwatch hex={hex} shape="dab" decorative className="h-auto w-full transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-[1.04] group-active:scale-[0.98]" />
         </span>
@@ -469,7 +569,7 @@ function PaletteEntry({ number, hex, name, label, why, open, onToggle }: {
       >
         <div className="min-h-0 overflow-hidden">
           <p className="pt-1 text-xs text-ink-soft"><span className="italic">hex</span> <span className="font-medium tabular-nums text-ink">{hex.toUpperCase()}</span></p>
-          <p className="max-h-[15vh] overflow-y-auto pt-3 sm:max-h-[24vh] text-base leading-snug text-ink sm:text-lg">{why}</p>
+          <p className="max-h-[11vh] overflow-y-auto pt-2 sm:max-h-[18vh] text-base leading-snug text-ink sm:text-lg">{why}</p>
         </div>
       </div>
     </li>
