@@ -1,26 +1,30 @@
 @import "tailwindcss";
 
+/*
+  Design tokens. Placeholder neutrals only: the interface stays quiet so the
+  colors people choose are the loudest thing on the page. Every value here is
+  meant to be replaced once final references are agreed.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #f6f1e7;      /* warm off-white page */
+  --paper-deep: #ece4d4; /* raised / alternate surface */
+  --ink: #2b2723;        /* primary text */
+  --ink-soft: #6b625a;   /* secondary text */
+  --line: #d8cfbf;       /* thin borders */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --font-display: var(--font-display-face), ui-serif, Georgia, serif;
+  --font-sans: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
 }

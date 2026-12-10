@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# hue are you?
 
-## Getting Started
+*More than a favorite color.* A social, creative color-discovery web app. Product spec: [`docs/PRD.md`](docs/PRD.md).
 
-First, run the development server:
+**Status:** Phase 0 (setup) done. Phase 1 (frontend prototype with mock data) awaiting approval.
+
+## Run it locally
+
+You need Node.js 20 or newer.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install        # download dependencies into node_modules/
+npm run dev        # start the dev server at http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Other commands:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run lint       # check code style and common mistakes
+npm run build      # production build (also type-checks)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Environment variables
 
-## Learn More
+Copy `.env.example` to `.env.local`. Nothing is needed until Phase 2 (Supabase) and Phase 3 (AI). `.env.local` is git-ignored, so secrets never get committed.
 
-To learn more about Next.js, take a look at the following resources:
+## Where things live
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+docs/                PRD and visual references (moodboard)
+public/fonts/        founder fonts (AyeshaBold = display face)
+public/illustrations/, textures/, icons/, images/   founder artwork goes here
+src/app/             pages (Next.js App Router: each folder is a URL)
+src/components/      shared UI: ui/, layout/, color/, navigation/
+src/features/        feature logic: color-identity/, group-palettes/, authentication/
+src/lib/             supabase/, ai/, utils/
+src/mocks/           mock data for the Phase 1 prototype
+src/types/           shared TypeScript types
+.claude/skills/      design skills for Claude (see its README)
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Stack
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4. Later: Supabase, OpenAI API, Vercel.
