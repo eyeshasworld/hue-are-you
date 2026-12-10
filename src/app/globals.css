@@ -203,19 +203,28 @@ textarea {
 .paint-detail-in { animation: detail-in 350ms var(--ease-out); }
 @keyframes detail-in { from { opacity: 0; translate: 0 6px; } }
 
-/* The paint palette lies on the desk to the right of the book, sliding in from the right edge. */
+/* The paint palette lies on the desk to the right of the book. It's pushed in
+   slowly from the right edge, sliding across the desk and turning a little as
+   it goes, then settling. */
 .paint-palette {
   position: absolute;
   z-index: 95;
   left: var(--pal-left);
   top: var(--pal-top);
   width: var(--pal-w);
-  transform: translateX(110vw) rotate(-7deg);
-  transition: transform 900ms var(--ease-out);
+  transform: translateX(calc(100vw - var(--pal-left))) rotate(6deg);
+  transition: transform 500ms var(--ease-in-out);
 }
 .paint-palette[data-shown="true"] {
   transform: translateX(0) rotate(-7deg);
-  transition-delay: 1100ms;
+  transition: none;
+  animation: palette-push 2200ms cubic-bezier(0.22, 0.61, 0.36, 1) 1000ms both;
+}
+@keyframes palette-push {
+  0%   { transform: translateX(calc(100vw - var(--pal-left))) rotate(6deg); }
+  70%  { transform: translateX(-10px) rotate(-8deg); }
+  85%  { transform: translateX(3px) rotate(-6.6deg); }
+  100% { transform: translateX(0) rotate(-7deg); }
 }
 
 /* Every leaf (cover and pages) hinges on the spiral at the top edge. */
